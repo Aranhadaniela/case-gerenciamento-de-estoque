@@ -236,6 +236,10 @@ Os testes cobrem: leitura e validação, limpeza, cada regra de cálculo, o banc
 e 422), o acesso sem login, a checagem de `Origin`, o cookie, a validade, os limites e o isolamento entre visitantes. Este
 último percorre **todas as rotas**: uma rota nova sem entrada em `tests/test_espacos.py` faz a suíte falhar.
 
+**CI (testes automáticos no GitHub):** a cada push, o GitHub Actions roda estes testes com Python 3.12 e um PostgreSQL 16
+temporário ([`.github/workflows/testes.yml`](.github/workflows/testes.yml)); também dá para rodar à mão pela aba *Actions*,
+depois que o arquivo estiver na branch principal. Ela não usa o `.env`, dados reais nem chave de IA, e cobre só o backend.
+
 ---
 
 ## 4. Arquitetura
