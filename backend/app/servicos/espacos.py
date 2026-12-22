@@ -78,10 +78,12 @@ class Visitante:
             return
         self.ultimo_uso, self.cookie = quando, self._codigo  # renova também o cookie
 
-    def materializar(self, sessao: Session) -> Escopo:
+    def materializar(self, sessao: Session, para_mudar: bool = False) -> Escopo:
         """O escopo em que se pode GRAVAR, criando o espaço se preciso. Não faz commit: depois dele,
-        chame `confirmar()` para o cookie ser enviado. Segura o conjunto em uso até o fim da transação."""
-        linha = None if self.id is None else espaco_repo.conjunto_em_uso(sessao, self.id)
+        chame `confirmar()` para o cookie ser enviado. Segura o conjunto em uso até o fim da transação.
+        Com `para_mudar`, espera quem está segurando: é o que muda o que as rodadas leem. No banco, o
+        padrão é FOR SHARE e `para_mudar` é FOR NO KEY UPDATE, que conflitam entre si."""
+        linha = None if self.id is None else espaco_repo.conjunto_em_uso(sessao, self.id, para_mudar)
         if linha is None:  # sem espaço (ou apagado agora há pouco)
             codigo = secrets.token_urlsafe(32)
             quando = agora()

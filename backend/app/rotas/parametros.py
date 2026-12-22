@@ -24,7 +24,8 @@ def gravar_parametros(parametros: Parametros, sessao: Session = Depends(obter_se
     """Troca os parâmetros e TODAS as campanhas numa transação só. Percentuais são frações (0,12 = 12%)."""
     if visitante.id is None:
         espacos.limpar_vencidos(sessao, visitante.cfg)
-    escopo = visitante.materializar(sessao)
+    # para_mudar: espera a rodada ou decisão que está conferindo os dados terminar de gravar
+    escopo = visitante.materializar(sessao, para_mudar=True)
     parametros_servico.salvar(sessao, escopo.espaco_id, parametros)
     visitante.confirmar()
     return ParametrosResposta.de(parametros_servico.obter(sessao, escopo.espaco_id))

@@ -65,7 +65,8 @@ def rodar(sessao: Session, visitante: Visitante, cliente: ClienteIA, confirmado:
     _conferir_limites(sessao, visitante.id, visitante.cfg)
     with espacos.trava(sessao, visitante.id, "agente", erros.RodadaEmAndamento) as dono:
         _rodar_com_a_marca(sessao, visitante, cliente, dono)
-    return ultima(sessao, visitante.escopo.espaco_id)
+        # lida ainda com a marca: solta antes, outra rodada poderia entrar e ser devolvida aqui
+        return ultima(sessao, visitante.escopo.espaco_id)
 
 
 def _rodar_com_a_marca(sessao: Session, visitante: Visitante, cliente: ClienteIA, dono: str) -> None:
