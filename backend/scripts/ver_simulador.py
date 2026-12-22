@@ -1,10 +1,10 @@
 """Simulador de nível de serviço: compara 90%, 95%, 98%, 99% e o nível por classe dos parâmetros.
 
 Uso (dentro de backend/):
-    python -m scripts.ver_simulador                       # usa o banco principal
+    python -m scripts.ver_simulador                       # usa dados_exemplo/
     python -m scripts.ver_simulador --nivel 97,5          # acrescenta um cenário (também aceita 97.5)
     python -m scripts.ver_simulador CODIGO_DO_SKU          # a conta de um item, cenário a cenário
-    adicione --exemplo para usar dados_exemplo/ (sem banco)
+    adicione --pasta CAMINHO para ler outra pasta (CSVs e parametros.json). Não usa banco.
 
 Nada é gravado: os cenários são calculados na hora.
 """
@@ -14,7 +14,7 @@ import numpy as np
 
 from app.calculo.simulador import NivelDeServicoInvalido, nome_do_nivel, reais
 from app.servicos import simulador
-from scripts.ver_sku import _entradas_do_banco, _entradas_do_exemplo, _fmt, _data
+from scripts.ver_sku import _data, _fmt, entradas_da_pasta, extrair_pasta
 
 
 def ler_nivel(texto: str) -> float:
@@ -99,6 +99,7 @@ def mostrar_sku(sku, tabelas, parametros, nivel_extra=None) -> int:
 
 
 def principal(argv: list[str]) -> int:
+    pasta, argv = extrair_pasta(argv)
     nivel_extra, posicionais, i = None, [], 0
     while i < len(argv):
         a = argv[i]
@@ -113,7 +114,7 @@ def principal(argv: list[str]) -> int:
     if len(posicionais) > 1 or "--nivel" in argv[-1:]:
         print(__doc__)
         return 2
-    tabelas, parametros = _entradas_do_exemplo() if "--exemplo" in argv else _entradas_do_banco()
+    tabelas, parametros = entradas_da_pasta(pasta)
     try:
         if posicionais:
             return mostrar_sku(posicionais[0], tabelas, parametros, nivel_extra)

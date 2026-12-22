@@ -49,8 +49,7 @@ Todos em CSV, UTF-8, com datas no formato `AAAA-MM-DD`. A primeira linha é o ca
 
 - `status` é `ativo` ou `descontinuado`. `unidade` e `unidade_compra` são `un` ou `cx 12 un` (caixa com 12).
 - Pedido **em aberto** é a linha de `compras.csv` com `data_recebimento` vazia.
-- Os parâmetros (orçamento, nível de serviço etc.) não vão em CSV: são gravados pela API (`PUT /api/parametros`) ou pelo
-  arquivo `dados_exemplo/parametros.json`.
+- Os parâmetros (orçamento, nível de serviço etc.) não vão em CSV: são gravados pela API (`PUT /api/parametros`).
 
 Para experimentar, há um conjunto **fictício** completo (30 SKUs, 18 meses até 2026-06-30). **Os CSVs não ficam no
 repositório:** são criados em `dados_exemplo/` pelo script `scripts.gerar_exemplo` (ver [passo 4](#passo-4-dados-fictícios-opcional-para-experimentar)).
@@ -115,19 +114,13 @@ Abra `backend/.env` e troque `TROQUE_A_SENHA` pela senha do passo 1. O arquivo `
 
 ```bash
 python -m scripts.gerar_exemplo      # cria os CSVs e o parametros.json em dados_exemplo/
-python -m scripts.carregar_exemplo   # carrega no banco (se faltar algum arquivo, gera antes)
 ```
-
-> **Atenção:** este comando **substitui** todos os dados do banco `estoque` e também os **parâmetros e as campanhas**.
-> Ele mostra o que será apagado e pede confirmação (digite `s`). Use `--sim` para pular a pergunta. Só rode em um banco
-> em que isso não faça mal.
 
 O gerador simula 30 produtos inventados, dia a dia, e inclui de propósito os casos que o app trata (ruptura, item parado,
 compra em caixa, pedido em aberto, vendas repetidas, estoque negativo, dias sem leitura). Ele usa semente fixa e a versão do
 `numpy` está fixada em `requirements.txt`, então os arquivos saem **sempre iguais**. Rodá-lo de novo sobrescreve os de
 `dados_exemplo/`. Para gerar em outra pasta: `python -m scripts.gerar_exemplo CAMINHO_DA_PASTA`.
-Para carregar uma pasta sua com os 5 CSVs (e, se houver, um `parametros.json`): `python -m scripts.carregar_dados CAMINHO_DA_PASTA`.
-Esses scripts mostram só **quantidades e alertas**, nunca os valores dos dados.
+A pasta `dados_exemplo/` serve aos testes, aos [scripts de conferência](#scripts-de-conferência) e ao envio manual.
 
 ### Passo 5: subir a API e testar em `/docs`
 
@@ -145,13 +138,14 @@ Se você ainda não enviou dados, as rotas de cálculo respondem **409** com o c
 
 ### Scripts de conferência
 
-Para checar uma conta à mão, sem a API (adicione `--exemplo` para usar `dados_exemplo/` em vez do banco; se os arquivos não existirem, são gerados):
+Para checar uma conta à mão, sem a API e sem banco. Leem `dados_exemplo/` (gerado se faltar) ou, com `--pasta CAMINHO`, uma
+pasta com os 5 CSVs e o `parametros.json`:
 
 ```bash
-python -m scripts.ver_sku SKU-001 --exemplo        # demanda, prazo, estoque de segurança e ponto de pedido de um SKU
-python -m scripts.ver_totais --exemplo             # totais de ruptura e de estoque parado (aceita um SKU)
-python -m scripts.ver_compras --exemplo            # totais de compras (aceita um SKU: simulação dia a dia)
-python -m scripts.ver_simulador --exemplo          # compara os níveis de serviço (aceita --nivel 97,5)
+python -m scripts.ver_sku SKU-001                  # demanda, prazo, estoque de segurança e ponto de pedido de um SKU
+python -m scripts.ver_totais                       # totais de ruptura e de estoque parado (aceita um SKU)
+python -m scripts.ver_compras                      # totais de compras (aceita um SKU: simulação dia a dia)
+python -m scripts.ver_simulador                    # compara os níveis de serviço (aceita --nivel 97,5)
 ```
 
 ### Erros comuns e o que aparece
@@ -167,8 +161,7 @@ Nos erros de conexão, a API **não sobe**: o terminal mostra o erro e termina c
 | **Porta já em uso** | A API chega a imprimir `Application startup complete.` e em seguida `ERROR:    [Errno 98] error while attempting to bind on address ('127.0.0.1', 8000): address already in use` (o número e o texto mudam no macOS e no Windows) | Feche o outro programa que usa a porta, ou mude `API_PORT` no `.env`. |
 | **Comando fora de `backend/`** | `Error while finding module specification for 'app.servidor' (ModuleNotFoundError: No module named 'app')` | Entre em `backend/` (`cd backend`) e rode de novo. |
 
-Os scripts (`carregar_exemplo`, `carregar_dados` etc.) usam o mesmo `.env`; com o banco fora do ar eles terminam com o mesmo
-erro de conexão. Se o banco cair **depois** que a API subiu, quem chama recebe `500` com `"codigo": "erro_interno"` (sem detalhes)
+Se o banco cair **depois** que a API subiu, quem chama recebe `500` com `"codigo": "erro_interno"` (sem detalhes)
 e o detalhe fica só no terminal da API.
 
 ### Frontend

@@ -81,7 +81,7 @@ z  = inversa da curva normal para o nível de serviço (95% → 1,645)
 ES = z × raiz( L × σd² + d² × σL² )
 ```
 
-O nível de serviço vem dos parâmetros, por classe. Nos dados de exemplo: A 98%, B 95%, C 90%.
+O nível de serviço vem dos parâmetros, por classe. No `parametros.json` dos dados fictícios: A 98%, B 95%, C 90%.
 
 **Exemplo (95%):** `ES = 1,645 × √(6 × 2,5 + 4² × 1²) = 1,645 × √31 = 1,645 × 5,568 = 9,16` unidades.
 
@@ -128,7 +128,7 @@ Cada SKU tem no máximo **um motivo**, o primeiro que valer, nesta ordem:
 
 1. **descontinuado com estoque**;
 2. **sem venda há 90 dias ou mais** com estoque (nunca ter vendido também conta);
-3. **cobertura acima do limite**: `cobertura = estoque ÷ demanda diária` maior que o limite (120 dias nos dados de exemplo; exatamente no limite não conta).
+3. **cobertura acima do limite**: `cobertura = estoque ÷ demanda diária` maior que o limite (120 dias no `parametros.json` dos dados fictícios; exatamente no limite não conta).
 
 ```
 excedente         = todo o estoque (motivos 1 e 2)  |  estoque − limite × d (motivo 3)

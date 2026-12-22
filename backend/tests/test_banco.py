@@ -11,7 +11,6 @@ from app.modelos import (AcaoEstoqueParadoModelo, CompraModelo, EstoqueDiarioMod
                          VendaModelo)
 from app.repositorios import acoes_repo, parametros_repo
 from app.servicos import carga_dados, parametros_servico
-from scripts.carregar_dados import executar
 from scripts.gerar_exemplo import PASTA_PADRAO
 from tests.auxiliares import conteudos_validos
 from tests.test_parametros import BASE
@@ -126,33 +125,3 @@ def test_dados_de_exemplo_carregam_no_banco(sessao):
     r = carga_dados.carregar(conteudos, sessao)
     assert r.ok and r.linhas_gravadas["skus"] == 30
     assert r.linhas_gravadas["estoque"] > r.linhas_gravadas["vendas"] * 0.5
-
-
-# --- script de carga por pasta ---
-def test_script_pede_confirmacao_e_cancelar_nao_altera(sessao, capsys):
-    carga_dados.carregar(conteudos_validos(), sessao)
-    perguntas = []
-    ok = executar(PASTA_PADRAO, sessao, confirmar=lambda t: perguntas.append(t) or False)
-    saida = capsys.readouterr().out
-    assert not ok and len(perguntas) == 1
-    assert "SUBSTITUÍDOS" in saida and "Cancelado" in saida
-    assert contar(sessao, SkuModelo) == 2
-
-
-def test_script_confirmado_grava_dados_e_parametros_e_mostra_so_quantidades(sessao, capsys):
-    assert executar(PASTA_PADRAO, sessao, confirmar=lambda t: True)
-    saida = capsys.readouterr().out
-    assert "skus: 30" in saida and "Parâmetros: gravados" in saida
-    assert "SKU-001" not in saida  # nenhum valor de dado na tela
-    assert parametros_servico.obter(sessao) is not None
-
-
-def test_script_com_erro_nao_pergunta_nem_altera(sessao, tmp_path, capsys):
-    for p in PASTA_PADRAO.glob("*.csv"):
-        (tmp_path / p.name).write_bytes(p.read_bytes())
-    (tmp_path / "vendas_diarias.csv").write_text("sku,data,unidades_vendidas,receita\nXX,2025-13-01,1,1\n")
-    ok = executar(tmp_path, sessao, confirmar=lambda t: pytest.fail("não deveria perguntar"))
-    saida = capsys.readouterr().out
-    assert not ok and "bloqueiam a carga" in saida and "linha 2" in saida
-    assert "XX" not in saida
-    assert contar(sessao, SkuModelo) == 0
