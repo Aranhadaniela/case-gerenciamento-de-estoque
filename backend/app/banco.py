@@ -21,7 +21,7 @@ def criar_fabrica_sessoes(motor: Engine) -> sessionmaker[Session]:
 
 # Travas de transação (pg_advisory_xact_lock): soltam sozinhas no commit ou rollback, o que funciona
 # também com um pool de conexões na frente do banco.
-TRAVA_TABELAS, TRAVA_VAGAS = 730_001, 730_002
+TRAVA_TABELAS, TRAVA_VAGAS, TRAVA_USO_IA = 730_001, 730_002, 730_003
 
 
 def travar_transacao(conexao, chave: int) -> None:

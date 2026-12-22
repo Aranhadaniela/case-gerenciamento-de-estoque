@@ -1,0 +1,203 @@
+"""As 9 ferramentas: descrição enviada ao modelo e execução. Guardam o estado da rodada em memória;
+nada vai para o banco aqui."""
+import math
+
+import pandas as pd
+
+from app.agente.contexto import Contexto, dia, num
+from app.agente.regras import ErroDeRegra, conferir_rascunho, texto_sem_numeros
+from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
+
+LIMITE_LISTA, LIMITE_MAXIMO, MAXIMO_SKUS = 20, 50, 10
+GRUPOS = (GRUPO_AGORA, GRUPO_PROXIMAS, GRUPO_FORA)
+
+
+def _f(nome: str, descricao: str, propriedades: dict | None = None, obrigatorias: list | None = None) -> dict:
+    parametros = {"type": "object", "properties": propriedades or {}}
+    if obrigatorias:
+        parametros["required"] = obrigatorias
+    return {"type": "function", "function": {"name": nome, "description": descricao, "parameters": parametros}}
+
+
+_TEXTO = {"type": "string"}
+_LIMITE = {"type": "integer", "description": f"Máximo de linhas (até {LIMITE_MAXIMO})."}
+_LISTA = {"type": "array", "items": {"type": "string"}}
+
+DESCRICOES = [
+    _f("listar_compras", "Lista sugestões de compra.",
+       {"grupo": {"type": "string", "enum": list(GRUPOS)}, "fornecedor": _TEXTO, "limite": _LIMITE}),
+    _f("detalhar_skus", f"Demanda, prazo, estoque, ponto de pedido, fim do estoque, risco e sugestões de até "
+       f"{MAXIMO_SKUS} SKUs.", {"skus": _LISTA}, ["skus"]),
+    _f("ver_pedidos_em_aberto", "Pedidos já feitos e ainda não recebidos: atrasados, ou de itens parados.",
+       {"filtro": {"type": "string", "enum": ["atrasados", "itens_parados"]}}, ["filtro"]),
+    _f("listar_estoque_parado", "Itens parados com mais capital.", {"limite": _LIMITE}),
+    _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço."),
+    _f("criar_rascunho", "Cria o rascunho de um pedido para um fornecedor. Textos sem números.",
+       {"fornecedor": _TEXTO, "ids": _LISTA, "justificativa": _TEXTO, "riscos": _LISTA,
+        "pedido_ao_fornecedor": {"type": "string", "enum": ["nenhum", "antecipar_entrega"]}},
+       ["fornecedor", "ids", "justificativa", "riscos", "pedido_ao_fornecedor"]),
+    _f("segurar_sugestao", "Deixa uma sugestão fora dos pedidos, com o motivo (sem números).",
+       {"id": _TEXTO, "motivo": _TEXTO}, ["id", "motivo"]),
+    _f("recomendar_nivel", "Recomenda um cenário do simulador (não muda os parâmetros).",
+       {"cenario": _TEXTO, "justificativa": _TEXTO}, ["cenario", "justificativa"]),
+    _f("concluir", "Encerra a rodada com um resumo (sem números).", {"resumo": _TEXTO}, ["resumo"]),
+]
+
+
+def _limite(valor) -> int:
+    if valor is None:
+        return LIMITE_LISTA
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor < 1:
+        raise ErroDeRegra("'limite' deve ser um número inteiro maior que zero.")
+    return int(min(valor, LIMITE_MAXIMO))
+
+
+class Ferramentas:
+    def __init__(self, contexto: Contexto):
+        self.c = contexto
+        self.rascunhos: list[dict] = []
+        self.seguradas: dict[str, str] = {}
+        self.recomendacao: dict | None = None
+        self.resumo: str | None = None
+        self.codigos = set(contexto.cadastro["sku"]) | contexto.fornecedores
+
+    @property
+    def em_rascunho(self) -> set[str]:
+        return {i for r in self.rascunhos for i in r["ids"]}
+
+    def executar(self, nome: str, args: dict) -> tuple[dict, str]:
+        """Devolve (resultado para o modelo, resumo do passo). Levanta ErroDeRegra."""
+        funcao = getattr(self, f"_{nome}", None) if nome in {d["function"]["name"] for d in DESCRICOES} else None
+        if funcao is None:
+            raise ErroDeRegra(f"Ferramenta desconhecida: {nome}.")
+        return funcao(args)
+
+    def _texto(self, valor, campo: str) -> str:
+        return texto_sem_numeros(valor, campo, self.codigos)
+
+    def _listar_compras(self, a):
+        grupo, fornecedor, limite = a.get("grupo"), a.get("fornecedor"), _limite(a.get("limite"))
+        if grupo is not None and grupo not in GRUPOS:
+            raise ErroDeRegra(f"'grupo' deve ser um destes: {', '.join(GRUPOS)}.")
+        if fornecedor is not None and fornecedor not in self.c.fornecedores:
+            raise ErroDeRegra("Fornecedor desconhecido.")
+        ids = [i for i, x in self.c.itens.items()
+               if (grupo is None or x["grupo"] == grupo) and (fornecedor is None or x["fornecedor"] == fornecedor)]
+        saida = {"total": len(ids), "sugestoes": [self.c.item_para_modelo(i) for i in ids[:limite]]}
+        return saida, f"{len(saida['sugestoes'])} de {len(ids)} sugestões listadas."
+
+    def _detalhar_skus(self, a):
+        skus = a.get("skus")
+        if not isinstance(skus, list) or not 1 <= len(skus) <= MAXIMO_SKUS:
+            raise ErroDeRegra(f"'skus' deve ser uma lista com um a {MAXIMO_SKUS} códigos.")
+        desconhecidos = [s for s in skus if not isinstance(s, str) or s not in self.c.por_sku.index]
+        if desconhecidos:
+            raise ErroDeRegra(f"SKU desconhecido: {', '.join(map(str, desconhecidos))}.")
+        saida = []
+        for sku in skus:
+            r = self.c.por_sku.loc[sku]
+            ids = [i for i, x in self.c.itens.items() if x["sku"] == sku]
+            primeira = self.c.itens[ids[0]] if ids else None
+            aberto = self.c.abertos[self.c.abertos["sku"] == sku]
+            saida.append({
+                "sku": sku, "fornecedor": r["fornecedor"], "classe": r["classe"], "status": r["status"],
+                "demanda_diaria": num(r["demanda_diaria"]), "desvio_demanda": num(r["desvio_demanda"]),
+                "prazo_dias": num(r["lead_time"]), "desvio_prazo_dias": num(r["desvio_lead_time"]),
+                "estoque_atual": num(self.c.estoque_atual.get(sku), 0), "unidades_em_aberto": int(aberto["quantidade"].sum()),
+                "estoque_seguranca": num(r["estoque_seguranca"]), "ponto_pedido": num(r["ponto_pedido"]),
+                "data_estoque_acaba": None if primeira is None else dia(primeira["data_estoque_acaba"]),
+                "risco": {"pouco_historico": bool(r["pouco_historico"]),
+                          "chega_depois_da_falta": any(self.c.itens[i]["chega_depois_da_falta"] for i in ids),
+                          "alertas": sorted({al for i in ids for al in self.c.itens[i]["alertas"]})},
+                "sugestoes": [self.c.item_para_modelo(i) for i in ids]})
+        return {"skus": saida}, f"{len(saida)} SKUs detalhados."
+
+    def _ver_pedidos_em_aberto(self, a):
+        filtro = a.get("filtro")
+        if filtro not in ("atrasados", "itens_parados"):
+            raise ErroDeRegra("'filtro' deve ser 'atrasados' ou 'itens_parados'.")
+        detalhe = self.c.parado["detalhe"]
+        parados = set(detalhe[detalhe["situacao"] == "parado"]["sku"])
+        custo = self.c.tabelas["skus"].set_index("sku")["custo_unitario"]
+        linhas = []
+        for _, p in self.c.abertos.sort_values(["data_pedido", "sku"]).iterrows():
+            r = self.c.por_sku.loc[p["sku"]]
+            prazo = num(r["lead_time"])
+            chegada = None if prazo is None else p["data_pedido"] + pd.Timedelta(days=math.ceil(prazo))
+            atrasado = chegada is not None and chegada <= self.c.data_ref
+            if (atrasado if filtro == "atrasados" else p["sku"] in parados):
+                linhas.append({"sku": p["sku"], "fornecedor": p["fornecedor"], "data_pedido": dia(p["data_pedido"]),
+                               "chegada_prevista": dia(chegada), "quantidade_unidades": int(p["quantidade"]),
+                               "valor": num(p["quantidade"] * custo[p["sku"]]),
+                               "atrasado": atrasado, "sku_parado": p["sku"] in parados})
+        return ({"total": len(linhas), "pedidos": linhas[:LIMITE_MAXIMO]}, f"{len(linhas)} pedidos em aberto.")
+
+    def _listar_estoque_parado(self, a):
+        d = self.c.parado["detalhe"]
+        d = d[d["situacao"] == "parado"].sort_values(["capital", "sku"], ascending=[False, True])
+        linhas = []
+        for _, r in d.head(_limite(a.get("limite"))).iterrows():
+            cad = self.c.cadastro.loc[r["sku"]]
+            linhas.append({
+                "sku": r["sku"], "fornecedor": cad["fornecedor"], "classe": cad["classe"], "motivo": r["motivo"],
+                "estoque_atual": int(r["estoque_atual"]), "capital": num(r["capital"]),
+                "excedente_valor": num(r["excedente_valor"]), "custo_anual_manter": num(r["custo_anual_manter"]),
+                "cobertura_dias": num(r["cobertura_dias"]),
+                "unidades_em_aberto": int(self.c.abertos[self.c.abertos["sku"] == r["sku"]]["quantidade"].sum())})
+        return {"total": int(len(d)), "itens": linhas}, f"{len(linhas)} itens parados listados."
+
+    def _comparar_niveis_servico(self, a):
+        cenarios = [{
+            "cenario": c["id"], "em_uso": c["em_uso"], "niveis": c["niveis"],
+            **{k: num(c["total"][k]) for k in ("capital", "custo_anual", "margem_perdida_90d", "ganho_liquido")},
+            **{k: num(c["compras_90_dias"][k]) for k in ("necessidade_total", "dentro_do_orcamento",
+                                                         "fora_do_orcamento")}}
+            for c in self.c.simulacao()["cenarios"]]
+        return {"cenarios": cenarios}, f"{len(cenarios)} cenários comparados."
+
+    def _criar_rascunho(self, a):
+        fornecedor, ids, pedido = a.get("fornecedor"), a.get("ids"), a.get("pedido_ao_fornecedor", "nenhum")
+        if not isinstance(fornecedor, str) or not isinstance(ids, list):
+            raise ErroDeRegra("Informe 'fornecedor' (texto) e 'ids' (lista).")
+        justificativa = self._texto(a.get("justificativa"), "justificativa")
+        riscos = a.get("riscos") or []
+        if not isinstance(riscos, list):
+            raise ErroDeRegra("'riscos' deve ser uma lista de textos.")
+        riscos = [self._texto(r, "riscos") for r in riscos]
+        conferir_rascunho(fornecedor, ids, pedido, self.c.itens, self.c.fornecedores, self.em_rascunho,
+                          set(self.seguradas), self.c.ja_aprovadas)
+        self.rascunhos.append({"fornecedor": fornecedor, "ids": list(ids), "justificativa": justificativa,
+                               "riscos": riscos, "pedido_ao_fornecedor": pedido})
+        return {"ok": True, "itens": len(ids)}, f"Rascunho para {fornecedor} com {len(ids)} itens."
+
+    def _segurar_sugestao(self, a):
+        ident = a.get("id")
+        if not isinstance(ident, str) or ident not in self.c.itens:
+            raise ErroDeRegra(f"{ident}: esse id não existe.")
+        if ident in self.em_rascunho or ident in self.c.ja_aprovadas:
+            raise ErroDeRegra(f"{ident}: já está em um rascunho; não pode ser segurada.")
+        self.seguradas[ident] = self._texto(a.get("motivo"), "motivo")
+        return {"ok": True}, f"{ident} segurada."
+
+    def _recomendar_nivel(self, a):
+        cenarios = {c["id"]: c for c in self.c.simulacao()["cenarios"]}
+        ident = a.get("cenario")
+        if ident not in cenarios:
+            raise ErroDeRegra(f"Cenário desconhecido. Use um destes: {', '.join(cenarios)}.")
+        justificativa = self._texto(a.get("justificativa"), "justificativa")
+        c = cenarios[ident]
+        self.recomendacao = {"cenario": ident, "justificativa": justificativa, "niveis": c["niveis"],
+                             "em_uso": c["em_uso"], "total": {k: num(v) for k, v in c["total"].items()
+                                                              if k != "diferenca_vs_em_uso" and k != "skus"},
+                             "diferenca_vs_em_uso": {k: num(v) for k, v in c["total"]["diferenca_vs_em_uso"].items()},
+                             "compras_90_dias": {k: num(v) for k, v in c["compras_90_dias"].items()}}
+        return {"ok": True}, f"Cenário {ident} recomendado."
+
+    def _concluir(self, a):
+        resumo = self._texto(a.get("resumo"), "resumo")
+        faltam = [i for i in self.c.agora_pendentes if i not in self.em_rascunho and i not in self.seguradas]
+        if faltam:
+            raise ErroDeRegra("Ainda não dá para concluir: estas compras de agora precisam entrar em um rascunho "
+                              f"ou ser seguradas com motivo: {', '.join(faltam)}.")
+        self.resumo = resumo
+        return {"ok": True}, "Rodada concluída."

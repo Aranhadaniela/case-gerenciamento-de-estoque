@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as ErroHttp
 
+from app.agente.erros import ErroDoAgente
 from app.calculo.simulador import NivelDeServicoInvalido
 from app.servicos.excecoes import (DadosNaoCarregados, EnvioEmAndamento, LimiteDeEspacos, ParametrosAusentes,
                                    SkuNaoEncontrado)
@@ -59,6 +60,10 @@ def registrar_tratadores(app: FastAPI) -> None:
     @app.exception_handler(NivelDeServicoInvalido)
     async def _nivel(_: Request, e: NivelDeServicoInvalido):
         return resposta(422, "nivel_invalido", str(e))
+
+    @app.exception_handler(ErroDoAgente)
+    async def _agente(_: Request, e: ErroDoAgente):
+        return resposta(e.status, e.codigo, str(e))
 
     @app.exception_handler(ArquivosInvalidos)
     async def _arquivos(_: Request, e: ArquivosInvalidos):

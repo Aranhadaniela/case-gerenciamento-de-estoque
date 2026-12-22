@@ -4,9 +4,10 @@ Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de
 ativos e descontinuados. Este repositório tem só o **backend** (uma API em Python). O frontend ainda **não existe**
 (ver [Frontend](#frontend)).
 
-Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco.
+Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco (os
+rascunhos do [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos) são documentos que a pessoa aprova, por isso são gravados).
 
-O app não tem login: cada visitante tem um [espaço separado](#10-um-espaço-por-visitante). Ele **abre vazio** e pede os
+O app não tem login: cada visitante tem um [espaço separado](#11-um-espaço-por-visitante). Ele **abre vazio** e pede os
 CSVs de quem está usando.
 
 ## Sumário
@@ -20,7 +21,8 @@ CSVs de quem está usando.
 7. [Limpeza dos dados](#7-limpeza-dos-dados)
 8. [Segurança](#8-segurança)
 9. [Decisões e limites](#9-decisões-e-limites)
-10. [Um espaço por visitante](#10-um-espaço-por-visitante)
+10. [Agente de IA: rascunhos de pedidos](#10-agente-de-ia-rascunhos-de-pedidos)
+11. [Um espaço por visitante](#11-um-espaço-por-visitante)
 
 ---
 
@@ -113,6 +115,12 @@ Abra `backend/.env` e troque `TROQUE_A_SENHA` pela senha do passo 1. O arquivo `
 | `FRONTEND_URL` | único endereço aceito pelo CORS e pela checagem de `Origin` | `http://localhost:5173` |
 | `API_PORT` | porta da API (o endereço é sempre `127.0.0.1`) | `8000` |
 | `MAX_UPLOAD_MB` | tamanho máximo de cada CSV enviado | `25` |
+| `IA_BASE_URL` | endereço do modelo, no formato da OpenAI ([agente](#10-agente-de-ia-rascunhos-de-pedidos)) | Gemini |
+| `IA_MODELO` | nome do modelo | sem padrão (só para o agente) |
+| `IA_CHAVE` | chave do provedor | sem padrão (só para o agente) |
+| `IA_PERMITIR_DADOS_PROPRIOS` | `true` libera o agente a enviar dados à IA; com `false`, ele não roda | `false` |
+| `IA_RODADAS_POR_ESPACO_DIA` | rodadas do agente por espaço, nas últimas 24 horas | `5` |
+| `IA_RODADAS_POR_DIA` | rodadas do agente somando todos os espaços, nas últimas 24 horas | `20` |
 | `ESPACO_HORAS` | validade de um espaço, contada do último uso | `24` |
 | `LIMITE_ESPACOS_COM_DADOS` | espaços com CSVs próprios ao mesmo tempo | `10` |
 | `COOKIE_SECURE` | cookie só por HTTPS. `false` **só** em desenvolvimento; publicado, precisa ser `true` | `true` (no `.env.example`: `false`) |
@@ -131,7 +139,7 @@ O gerador simula 30 produtos inventados, dia a dia, e inclui de propósito os ca
 compra em caixa, pedido em aberto, vendas repetidas, estoque negativo, dias sem leitura). Ele usa semente fixa e a versão do
 `numpy` está fixada em `requirements.txt`, então os arquivos saem **sempre iguais**. Rodá-lo de novo sobrescreve os de
 `dados_exemplo/`. Para gerar em outra pasta: `python -m scripts.gerar_exemplo CAMINHO_DA_PASTA`. A pasta `dados_exemplo/`
-serve aos testes, aos [scripts de conferência](#scripts-de-conferência) e ao envio manual; a API não a lê.
+serve aos testes, aos [scripts de conferência](#scripts-de-conferência), ao `testar_agente` e ao envio manual; a API não a lê.
 
 **Banco criado por uma versão anterior:** as tabelas mudaram e não há migração. A API não sobe e pede para rodar:
 
@@ -250,6 +258,7 @@ flowchart TD
 |---|---|
 | `rotas/` | Recebe o pedido HTTP, chama **um** serviço e devolve a resposta. Sem regra de negócio. |
 | `servicos/` | Junta as peças: carrega do banco, chama o cálculo, monta a resposta, controla a transação (`commit`/`rollback`). |
+| `agente/` | Agente de IA: cliente do modelo, ferramentas, conferências e ciclo. Não fala com o banco. |
 | `calculo/` | Funções **puras** de pandas com as regras (ABC, demanda, compras...). Não conhecem banco, arquivos nem HTTP. |
 | `dados/` | Leitura dos CSVs, validação (reúne **todos** os erros) e limpeza (com alertas). |
 | `repositorios/` | **Único** lugar que fala com o banco. |
@@ -267,7 +276,7 @@ meia dúzia de linhas escritas à mão, conferida com lápis e papel, e rodar ig
 **Por que os resultados não são salvos:** o que o app mostra sempre bate com os dados e os parâmetros **de agora**. Não há risco
 de olhar um número velho depois de mudar um parâmetro, e não há tabela de resultados para manter em dia. O preço é recalcular a
 cada chamada (com centenas de SKUs, pode levar alguns segundos, sobretudo no simulador). Além dos dados carregados, só o que as pessoas **decidem** é
-gravado (parâmetros, campanhas e decisões do estoque parado), sempre por espaço.
+gravado (parâmetros, campanhas, decisões do estoque parado e rodadas e rascunhos do agente), sempre por espaço.
 
 ---
 
@@ -277,7 +286,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 
 | Método e caminho | O que faz |
 |---|---|
-| `GET /api/situacao` | O que este visitante vê: dados, parâmetros, data de referência, última carga e o `espaco` (`expira_em`, `expirado`). Sempre responde. |
+| `GET /api/situacao` | O que este visitante vê: dados, parâmetros, data de referência, última carga, o `espaco` (`expira_em`, `expirado`) e o `agente` (`configurado`, `liberado`). Sempre responde. |
 | `DELETE /api/espaco` | Apaga tudo o que é deste visitante e o cookie. Responde `204`, mesmo sem espaço. |
 | `POST /api/dados` | Recebe os 5 CSVs (campos `skus`, `vendas`, `estoque`, `compras`, `fornecedores`) e passa a usá-los **neste espaço**. Com qualquer erro, `422` com a situação dos 5 arquivos (`ok`, `com_erro`, `nao_conferido`) e nada é gravado. |
 | `GET /api/parametros` | Parâmetros atuais. Sem nada gravado: `definidos: false`. |
@@ -291,10 +300,14 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 | `GET /api/skus` | Lista curta de todos os SKUs (a busca fica no frontend). |
 | `GET /api/skus/{sku}` | Passo a passo do cálculo, situação do estoque, sugestões e série diária. `periodo`: `90d` (padrão) ou `historico`. |
 | `GET /api/simulador` | Compara níveis de serviço. `nivel` opcional, como fração (por exemplo `0.975`). |
+| `POST /api/agente/rodadas` | Com `{"confirmo_envio_ia": true}`, roda o agente de IA e devolve a rodada com os rascunhos. Uma por vez. |
+| `GET /api/agente/rodadas/ultima` | Última rodada (passos, rascunhos, seguradas, recomendação e resumo) ou `null`. |
+| `PUT /api/agente/rascunhos/{id}` | `{"status": "aprovado"}` ou `"descartado"`. |
+| `GET /api/agente/rascunhos/{id}/mensagem` | Texto do pedido para copiar. |
 
 Códigos de erro mais comuns: `403 origem_nao_permitida`, `404 sku_nao_encontrado`,
 `409 dados_nao_carregados` ou `parametros_ausentes`, `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
-no envio de dados), `409 envio_em_andamento`, `503 limite_de_espacos`,
+no envio de dados), `409 envio_em_andamento`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
 `500 erro_interno`. Toda resposta de `/api` sai com `Cache-Control: no-store`. A lista completa de campos de cada resposta está em `/docs`.
 
 ---
@@ -351,7 +364,7 @@ precisa comprar justamente o que está faltando. Por isso, demanda ou prazo desc
 
 ## 8. Segurança
 
-**Não há login, por escolha de escopo:** o app abre direto. O que separa os visitantes é o [cookie do espaço](#10-um-espaço-por-visitante):
+**Não há login, por escolha de escopo:** o app abre direto. O que separa os visitantes é o [cookie do espaço](#11-um-espaço-por-visitante):
 um não vê nem muda os dados do outro, mas quem tiver o cookie de alguém entra no espaço dessa pessoa. Por enquanto a API
 **só roda localmente**: sobe sempre em `127.0.0.1` (não dá para mudar por configuração).
 
@@ -362,6 +375,7 @@ O que a API faz hoje:
 - **Origem:** em `POST`, `PUT` e `DELETE`, um cabeçalho `Origin` diferente do frontend e da própria API recebe `403`. Pedidos sem
   esse cabeçalho (terminal, `curl`) passam. O CORS aceita só `FRONTEND_URL`, sem credenciais.
 - **Cookie:** `HttpOnly`, `SameSite=Lax`, `Secure` (`COOKIE_SECURE`), sem dados pessoais. O banco guarda só o SHA-256 do código.
+- **Agente de IA:** é a única parte que envia algo para fora da máquina (ver [o que sai](#o-que-é-enviado-ao-modelo)).
 - **Envio de arquivos:** cada CSV tem tamanho máximo (`MAX_UPLOAD_MB`).
 - **Erros:** todos no mesmo formato; o `500` devolve só uma mensagem genérica, e o detalhe fica no log do servidor.
 
@@ -372,7 +386,8 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 1. **HTTPS** (com `COOKIE_SECURE=true`). O app não faz HTTPS sozinho: precisa de um servidor na frente (proxy reverso) e de
    um endereço público, que não fazem parte deste projeto.
 2. **Limites no proxy:** tamanho total do pedido e quantidade de pedidos por minuto. Espaços só com parâmetros não têm limite
-   de quantidade (são pequenos e vencem).
+   de quantidade (são pequenos e vencem), e limpar o cookie ou apagar o espaço zera o limite do agente por espaço (o total
+   continua valendo).
 3. **Backup do banco** e plano de restauração.
 4. Decidir se `/docs` continua aberto.
 
@@ -386,7 +401,7 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 - **Banco PostgreSQL e tabelas criadas automaticamente** (`create_all`): simples de instalar. Não há migrações: se uma tabela existente
   ganhar uma coluna em uma versão futura, será preciso recriar o banco (`scripts.recriar_banco`) ou ajustá-lo à mão.
 - **Cálculo em funções puras:** testável com poucas linhas e fácil de conferir (ver [Arquitetura](#4-arquitetura)).
-- **Cálculo sempre refeito, nunca salvo**: ver [Arquitetura](#4-arquitetura).
+- **Cálculo sempre refeito, nunca salvo** (o agente salva rascunhos, que são documentos): ver [Arquitetura](#4-arquitetura).
 - **Sem login:** fora do escopo, para manter o app pequeno (ver [Segurança](#8-segurança)).
 
 **O que são estimativas** (e não fatos)
@@ -411,21 +426,92 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 ---
 
-## 10. Um espaço por visitante
+## 10. Agente de IA: rascunhos de pedidos
+
+O agente prepara **rascunhos de pedidos de compra** para uma pessoa aprovar ou descartar. Não é um chat e **nada é
+enviado a fornecedores**: aprovado, o rascunho vira um texto para copiar.
+
+| Quem | Faz o quê |
+|---|---|
+| **Código** | Quantidades, datas, valores, orçamento, lote mínimo, antecipação e todas as conferências. |
+| **Agente** | O que investigar, o que entra em cada pedido, o que antecipar ou segurar (e por quê), riscos e nível de serviço recomendado. |
+| **Pessoa** | Aprova ou descarta. |
+
+### Como ligar
+
+Preencha `IA_MODELO` e `IA_CHAVE` no `.env`. O padrão de `IA_BASE_URL` é o Gemini; para o Groq, use
+`https://api.groq.com/openai/v1` com um modelo e uma chave do Groq. O modelo precisa aceitar chamadas de ferramenta.
+Sem essas variáveis o resto do app funciona igual.
+
+Para experimentar sem banco e sem gravar nada, só com os dados fictícios:
+
+```bash
+python -m scripts.testar_agente --so-mostrar   # mostra a primeira mensagem; não chama ninguém
+python -m scripts.testar_agente                # chama o modelo e mostra passos, chamadas e rascunhos
+```
+
+Pela API, o agente só envia dados à IA se **as duas** condições valerem:
+
+1. quem publica o app ligou `IA_PERMITIR_DADOS_PROPRIOS=true`, depois de escolher um serviço de IA adequado aos dados
+   (padrão: `false`, e a resposta é `409 dados_proprios_bloqueados`, mesmo com confirmação);
+2. a pessoa confirmou naquele pedido, com `{"confirmo_envio_ia": true}` (senão, `409 confirmacao_necessaria`).
+
+`GET /api/situacao` informa `agente.configurado` e `agente.liberado`, para a tela saber o que mostrar.
+
+Use `POST /api/agente/rodadas`, depois as rotas de rascunho (ver [Rotas](#5-rotas-da-api)). As tabelas novas
+(`rodadas_agente`, `rascunhos_pedido`, `itens_rascunho`, `uso_agente`, `travas`) são criadas quando a API sobe.
+
+### O que é enviado ao modelo
+
+Códigos de SKU e de fornecedor, classe, datas, números e códigos fixos do app (grupo, alerta, motivo). **Não** vão
+marca, descrição, categoria, nome de fornecedor, nome de campanha, número de pedido (`po_id`) nem observações
+digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como dado.
+
+### Regras
+
+- Cada sugestão tem um id estável, `SKU#ordem`. O agente não muda quantidade nem valor.
+- Só entram sugestões dentro do orçamento, do fornecedor do rascunho, e que não estejam em outro rascunho nem aprovadas
+  para os mesmos dados. A segunda compra de um SKU exige a primeira em um rascunho ou aprovada.
+- Toda compra "agora" termina em um rascunho ou segurada com motivo.
+- **Antecipação:** só entram compras "próximas" com data limite dentro do período de revisão, contado do primeiro dia.
+  A data do pedido passa a ser o primeiro dia, a chegada é recalculada (data do pedido + prazo arredondado para cima) e
+  a quantidade não muda. Custo de antecipar = valor × custo anual de manter estoque × dias antecipados ÷ 365.
+- O pedido de antecipação ao fornecedor só vale se algum item chega depois de o estoque acabar. A mensagem pede a
+  entrega antes dessa data ou, se ela não é posterior à data do pedido, "o quanto antes".
+- Textos do agente não têm algarismos, a não ser em códigos de SKU e de fornecedor. Quantidades **por extenso não são
+  detectadas**: o modelo só é instruído a não escrevê-las.
+- No máximo **6 chamadas** ao modelo por rodada (a nova tentativa após falha temporária conta). Se acabarem, a rodada
+  fica `incompleta`, sem rascunhos, e os anteriores continuam.
+- **Limites** nas últimas 24 horas: `IA_RODADAS_POR_ESPACO_DIA` e `IA_RODADAS_POR_DIA` (`429`). Só conta a rodada que
+  chegou a chamar o modelo, mesmo que depois falhe.
+- **Uma rodada por vez em cada espaço**, marcada no banco (vale entre processos). A marca vence 5 minutos após a última chamada.
+  Durante a rodada também não se aprova nem descarta.
+- Uma rodada concluída substitui os rascunhos ainda não aprovados. Um aprovado pode ser descartado (desfazer), a não
+  ser que outra compra aprovada do mesmo SKU dependa dele.
+- Se os dados ou parâmetros mudam: durante a rodada, `409 dados_mudaram_durante_rodada` e nada é gravado; depois dela,
+  `409 rascunho_desatualizado`.
+
+Erros do provedor: `503 ia_nao_configurada`, `429 ia_limite_atingido`, `502 ia_indisponivel`. Nesses casos nenhuma rodada nem
+rascunho é gravado (mas, se o modelo foi chamado, a rodada conta no limite).
+
+---
+
+## 11. Um espaço por visitante
 
 - **Sem cookie:** não há dados. Só ler não grava nada.
 - **Primeira mudança** (parâmetros ou envio de CSVs): o app cria o espaço e grava o cookie `espaco`. Pedido recusado não
   cria nada.
 - **Enviar CSVs:** cria um conjunto novo e apaga o anterior do espaço na mesma transação; com erro, nada muda. Parâmetros e
-  decisões continuam. Um envio por vez em cada espaço
+  decisões continuam, e os rascunhos não aprovados ficam desatualizados. Um envio por vez em cada espaço
   (`409 envio_em_andamento`).
 - **Validade:** `ESPACO_HORAS` desde o último uso (gravado no máximo a cada 5 minutos). Cookie inválido ou vencido vale como
   nenhum, sem erro. Os vencidos são apagados quando alguém cria um espaço ou envia dados (não há agendador).
 - **Lotação:** até `LIMITE_ESPACOS_COM_DADOS` espaços com CSVs; depois, `503 limite_de_espacos`. Ninguém ativo é apagado.
-- **Apagar:** `DELETE /api/espaco` apaga dados, parâmetros, decisões e o cookie. Durante um envio, responde `409`.
+- **Apagar:** `DELETE /api/espaco` apaga dados, parâmetros, decisões, rascunhos e o cookie. Fica só a contagem de rodadas do
+  agente (número do espaço e hora, por 24 horas), para o limite total. Durante um envio ou uma rodada, responde `409`.
 
 **No banco:** `conjuntos_dados` e `espacos` (hash do cookie, conjunto em uso, criação, último uso). As tabelas de dados e
-`ultima_carga` têm `conjunto_id`; parâmetros, campanhas e decisões têm `espaco_id`. Só os `repositorios/` filtram
+`ultima_carga` têm `conjunto_id`; parâmetros, campanhas, decisões e agente têm `espaco_id`. Só os `repositorios/` filtram
 por esses campos, e eles são argumentos obrigatórios.
 
 **Tamanho de referência:** 500 SKUs e 366 mil linhas levaram cerca de 16 s para enviar e ocupam cerca de 37 MB.

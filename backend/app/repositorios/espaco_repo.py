@@ -1,11 +1,11 @@
-"""Espaços, conjuntos de dados, e marcas de "em andamento". Não faz commit."""
+"""Espaços, conjuntos de dados, marcas de "em andamento" e uso do agente. Não faz commit."""
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, exists, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as insert_pg
 from sqlalchemy.orm import Session
 
-from app.modelos import ConjuntoDadosModelo, EspacoModelo, TravaModelo
+from app.modelos import ConjuntoDadosModelo, EspacoModelo, TravaModelo, UsoAgenteModelo
 
 
 # ------------------------------------------------------------------ conjuntos
@@ -66,7 +66,7 @@ def marcar_uso(sessao: Session, espaco_id: int, agora: datetime) -> None:
 
 
 def apagar_vencidos(sessao: Session, usado_antes_de: datetime) -> None:
-    """Não toca em quem tem envio em andamento. O resto do que é do espaço vai junto, pela
+    """Não toca em quem tem rodada ou envio em andamento. O resto do que é do espaço vai junto, pela
     exclusão em cascata."""
     em_andamento = exists().where(TravaModelo.espaco_id == EspacoModelo.id, TravaModelo.vence_em > func.now())
     ids = list(sessao.scalars(select(EspacoModelo.id).where(
@@ -106,3 +106,21 @@ def renovar_trava(sessao: Session, espaco_id: int, tipo: str, dono: str, validad
 def soltar_trava(sessao: Session, espaco_id: int, tipo: str, dono: str) -> None:
     sessao.execute(delete(TravaModelo).where(TravaModelo.espaco_id == espaco_id, TravaModelo.tipo == tipo,
                                              TravaModelo.dono == dono))
+
+
+# ------------------------------------------------------------------ uso do agente
+
+def contar_usos(sessao: Session, desde: datetime, espaco_id: int | None) -> int:
+    """`espaco_id=None` conta todos os espaços."""
+    comando = select(func.count()).select_from(UsoAgenteModelo).where(UsoAgenteModelo.quando > desde)
+    if espaco_id is not None:
+        comando = comando.where(UsoAgenteModelo.espaco_id == espaco_id)
+    return sessao.scalar(comando)
+
+
+def registrar_uso(sessao: Session, espaco_id: int, agora: datetime) -> None:
+    sessao.add(UsoAgenteModelo(espaco_id=espaco_id, quando=agora))
+
+
+def apagar_usos_antigos(sessao: Session, antes_de: datetime) -> None:
+    sessao.execute(delete(UsoAgenteModelo).where(UsoAgenteModelo.quando <= antes_de))

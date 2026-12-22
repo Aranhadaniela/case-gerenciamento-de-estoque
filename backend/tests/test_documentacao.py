@@ -15,7 +15,9 @@ def test_toda_rota_tem_titulo_e_grupo_descrito():
 def test_erros_no_formato_da_api():
     assert "HTTPValidationError" not in str(ESQUEMA)
     for (metodo, caminho), op in ROTAS.items():
-        assert not {"401", "429"} & set(op["responses"]), caminho
+        # 429 só na rodada do agente (limite do provedor de IA); a API não tem limite próprio nem login.
+        proibidos = {"401"} if (metodo, caminho) == ("POST", "/api/agente/rodadas") else {"401", "429"}
+        assert not proibidos & set(op["responses"]), caminho
         assert not op.get("security"), caminho
         if metodo in ("POST", "PUT", "DELETE"):
             assert "403" in op["responses"], caminho

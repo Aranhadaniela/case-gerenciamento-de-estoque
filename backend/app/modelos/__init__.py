@@ -6,9 +6,13 @@ from app.modelos.tabelas import (  # noqa: F401
     EspacoModelo,
     EstoqueDiarioModelo,
     FornecedorModelo,
+    ItemRascunhoModelo,
     ParametrosModelo,
+    RascunhoPedidoModelo,
+    RodadaAgenteModelo,
     SkuModelo,
     TravaModelo,
     UltimaCargaModelo,
+    UsoAgenteModelo,
     VendaModelo,
 )

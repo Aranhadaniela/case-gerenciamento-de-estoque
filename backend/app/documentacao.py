@@ -1,7 +1,7 @@
 """Textos do Swagger (/docs): introdução da API e descrição dos grupos de rotas."""
 
 DESCRICAO = """
-Ajuda a decidir o que fazer com o estoque. Tudo é recalculado na hora a partir dos dados carregados.
+Ajuda a decidir o que fazer com o estoque. Tudo é recalculado na hora a partir dos dados carregados (os rascunhos do agente são salvos).
 
 ### Um espaço por visitante
 O app abre vazio. Na primeira mudança ele cria um espaço só seu (cookie `espaco`), que vence depois de um tempo sem
@@ -30,4 +30,5 @@ GRUPOS = [
     {"name": "estoque parado", "description": "Itens sem giro e a decisão sobre cada um."},
     {"name": "SKUs", "description": "Lista de produtos e o passo a passo do cálculo."},
     {"name": "simulador", "description": "Custo e proteção de cada nível de serviço."},
+    {"name": "agente", "description": "Rascunhos de pedidos de compra preparados por IA, para aprovar ou descartar."},
 ]

@@ -1,36 +1,51 @@
 """O app abre direto: nenhuma rota pede login. Só o estoque_teste e dados fictícios."""
 import pytest
 
-from tests.auxiliares_api import arquivos_de_exemplo, criar_cliente, parametros_de_exemplo
+from app.rotas.agente import obter_cliente_ia
+from tests.auxiliares_api import CONFIRMA, arquivos_de_exemplo, configurar, criar_cliente, parametros_de_exemplo
+from tests.modelo_falso import ModeloFalso
 
 ROTAS = [("GET", "/api/situacao"), ("GET", "/api/parametros"), ("GET", "/api/visao-geral"),
          ("GET", "/api/compras-sugeridas"), ("GET", "/api/compras-sugeridas/planilha"), ("GET", "/api/rupturas"),
          ("GET", "/api/estoque-parado"), ("GET", "/api/skus"), ("GET", "/api/skus/{sku}"), ("GET", "/api/simulador"),
          ("POST", "/api/dados"), ("PUT", "/api/parametros"), ("PUT", "/api/estoque-parado/{sku}"),
+         ("POST", "/api/agente/rodadas"), ("GET", "/api/agente/rodadas/ultima"),
+         ("PUT", "/api/agente/rascunhos/{rascunho_id}"), ("GET", "/api/agente/rascunhos/{rascunho_id}/mensagem"),
          ("DELETE", "/api/espaco")]
 
-# Para quem chega sem cookie. O que não está aqui precisa de dados: 409 .
+# Para quem chega sem cookie. O que não está aqui precisa de dados: 409 (rascunho: 404).
 SEM_DADOS = {("GET", "/api/situacao"): 200, ("GET", "/api/parametros"): 200, ("POST", "/api/dados"): 200,
-             ("PUT", "/api/parametros"): 200, ("DELETE", "/api/espaco"): 204}
+             ("PUT", "/api/parametros"): 200, ("GET", "/api/agente/rodadas/ultima"): 200,
+             ("PUT", "/api/agente/rascunhos/{rascunho_id}"): 404,
+             ("GET", "/api/agente/rascunhos/{rascunho_id}/mensagem"): 404, ("DELETE", "/api/espaco"): 204}
+
+
+def _preparar(motor):
+    c = criar_cliente(motor)
+    configurar(c, ia_permitir_dados_proprios=True, ia_rodadas_por_dia=1000)
+    c.app.dependency_overrides[obter_cliente_ia] = lambda: ModeloFalso().cliente
+    return c
 
 
 @pytest.fixture(scope="module")
 def cliente(motor_teste):
-    return criar_cliente(motor_teste)
+    return _preparar(motor_teste)
 
 
 def _corpo(metodo, caminho):
     if caminho == "/api/dados":
         return {"files": arquivos_de_exemplo()}
+    if caminho == "/api/agente/rodadas":
+        return {"json": CONFIRMA}
     if metodo != "PUT":
         return {}
     if caminho == "/api/parametros":
         return {"json": parametros_de_exemplo()}
-    return {"json": {"status": "em_analise"}}
+    return {"json": {"status": "aprovado" if "rascunhos" in caminho else "em_analise"}}
 
 
-def _pedir(cliente, metodo, caminho):
-    return cliente.request(metodo, caminho.format(sku="SKU-001"), **_corpo(metodo, caminho))
+def _pedir(cliente, metodo, caminho, rascunho_id=1):
+    return cliente.request(metodo, caminho.format(sku="SKU-001", rascunho_id=rascunho_id), **_corpo(metodo, caminho))
 
 
 def test_a_lista_de_rotas_deste_teste_esta_completa(cliente):
@@ -54,16 +69,17 @@ def test_rota_responde_sem_cookie_e_sem_dados(cliente, metodo, caminho):
 
 @pytest.fixture(scope="module")
 def com_dados(motor_teste):
-    """Um visitante com dados e parâmetros."""
-    c = criar_cliente(motor_teste)
-    for metodo, caminho in (("POST", "/api/dados"), ("PUT", "/api/parametros")):
+    """Um visitante com dados, parâmetros e uma rodada do agente."""
+    c = _preparar(motor_teste)
+    for metodo, caminho in (("POST", "/api/dados"), ("PUT", "/api/parametros"), ("POST", "/api/agente/rodadas")):
         assert _pedir(c, metodo, caminho).status_code == 200
     return c
 
 
 @pytest.mark.parametrize("metodo,caminho", ROTAS)
 def test_rota_responde_so_com_o_cookie_do_espaco(com_dados, metodo, caminho):
-    r = _pedir(com_dados, metodo, caminho)  # o DELETE é o último da lista
+    rodada = com_dados.get("/api/agente/rodadas/ultima").json()  # None depois do DELETE, o último da lista
+    r = _pedir(com_dados, metodo, caminho, rodada["rascunhos"][0]["id"] if rodada else 1)
     assert r.status_code == (204 if metodo == "DELETE" else 200), r.text
 
 

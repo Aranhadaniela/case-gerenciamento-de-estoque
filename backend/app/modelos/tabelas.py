@@ -2,12 +2,13 @@
 
 Valores em reais: Numeric(14, 4) (quatro casas para não arredondar custo unitário).
 Percentuais: Numeric(6, 4), guardados como fração (0,12 = 12%).
-Resultados de cálculo NUNCA são salvos aqui: são recalculados a cada consulta.
+Resultados de cálculo NUNCA são salvos aqui: são recalculados a cada consulta. A exceção aparente são os
+rascunhos do agente (documentos que a pessoa aprova), no fim do arquivo.
 """
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String
+from sqlalchemy import JSON, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.banco import Base
@@ -55,15 +56,26 @@ class EspacoModelo(Base):
 
 
 class TravaModelo(Base):
-    """Marca de "em andamento" (envio de dados), por espaço. Vale entre processos e vence
+    """Marca de "em andamento" (rodada do agente ou envio), por espaço. Vale entre processos e vence
     sozinha."""
 
     __tablename__ = "travas"
 
     espaco_id: Mapped[int] = _do_espaco(primary_key=True)
-    tipo: Mapped[str] = mapped_column(String, primary_key=True)  # envio
+    tipo: Mapped[str] = mapped_column(String, primary_key=True)  # agente | envio
     dono: Mapped[str] = mapped_column(String)
     vence_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class UsoAgenteModelo(Base):
+    """Uma linha por rodada que chegou a chamar o modelo. Sem chave estrangeira de propósito: o
+    limite total não zera quando um espaço é apagado."""
+
+    __tablename__ = "uso_agente"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    espaco_id: Mapped[int] = mapped_column(Integer, index=True)
+    quando: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 # ------------------------------------------------------------------ dados (um conjunto)
@@ -186,3 +198,56 @@ class UltimaCargaModelo(Base):
     carregada_em: Mapped[datetime] = mapped_column(DateTime)
     arquivos: Mapped[list] = mapped_column(JSON)  # [{arquivo, linhas_lidas, linhas_gravadas}]
     ajustes: Mapped[list] = mapped_column(JSON)   # [{tipo, quantidade, explicacao}]
+
+
+# ------------------------------------------------------------------ agente de IA
+# Rascunho de pedido não é resultado de cálculo: é um documento que a pessoa aprova. Por isso é salvo,
+# com uma cópia dos números. Sem chave estrangeira para SKU/fornecedor: uma nova carga não o apaga.
+
+class RodadaAgenteModelo(Base):
+    __tablename__ = "rodadas_agente"
+    __table_args__ = (UniqueConstraint("espaco_id", "id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    espaco_id: Mapped[int] = _do_espaco(index=True)
+    iniciada_em: Mapped[datetime] = mapped_column(DateTime)
+    duracao_segundos: Mapped[float]
+    modelo: Mapped[str] = mapped_column(String)
+    assinatura: Mapped[str] = mapped_column(String)  # dos dados e parâmetros usados
+    status: Mapped[str] = mapped_column(String)  # concluida | incompleta
+    chamadas: Mapped[int] = mapped_column(Integer)
+    data_referencia: Mapped[date]
+    resumo: Mapped[str | None] = mapped_column(String)
+    explicacao: Mapped[str | None] = mapped_column(String)
+    passos: Mapped[list] = mapped_column(JSON)
+    seguradas: Mapped[list] = mapped_column(JSON)
+    recomendacao: Mapped[dict | None] = mapped_column(JSON)
+    ja_aprovadas: Mapped[list] = mapped_column(JSON)
+
+
+class RascunhoPedidoModelo(Base):
+    __tablename__ = "rascunhos_pedido"
+    __table_args__ = (_fk(["espaco_id", "rodada_id"], "rodadas_agente.espaco_id.id"),
+                      UniqueConstraint("espaco_id", "id"), Index("rascunhos_rodada", "rodada_id"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    espaco_id: Mapped[int] = _do_espaco()
+    rodada_id: Mapped[int] = mapped_column(Integer)
+    fornecedor: Mapped[str] = mapped_column(String)
+    nome_fornecedor: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String)  # pendente | aprovado | descartado | substituido
+    justificativa: Mapped[str] = mapped_column(String)
+    riscos: Mapped[list] = mapped_column(JSON)
+    pedido_ao_fornecedor: Mapped[str] = mapped_column(String)  # nenhum | antecipar_entrega
+    data_pedido: Mapped[date]
+    decidido_em: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ItemRascunhoModelo(Base):
+    __tablename__ = "itens_rascunho"
+    __table_args__ = (_fk(["espaco_id", "rascunho_id"], "rascunhos_pedido.espaco_id.id"),)
+
+    espaco_id: Mapped[int] = _do_espaco()
+    rascunho_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sugestao_id: Mapped[str] = mapped_column(String, primary_key=True)  # SKU#ordem
+    dados: Mapped[dict] = mapped_column(JSON)  # cópia dos números do item no momento da rodada

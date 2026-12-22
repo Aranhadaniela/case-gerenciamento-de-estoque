@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from app.agente.erros import RodadaEmAndamento
 from app.config import Configuracoes
 from app.repositorios import dados_repo, espaco_repo
 from app.servicos.entradas import NENHUM, Escopo
@@ -21,7 +22,7 @@ log = logging.getLogger("estoque.espacos")
 # O último uso é gravado no máximo a cada tanto, para não escrever a cada leitura.
 INTERVALO_DO_ULTIMO_USO = timedelta(minutes=5)
 # Só vence se o processo cair ou travar.
-VALIDADE_DAS_TRAVAS = {"envio": timedelta(minutes=10)}
+VALIDADE_DAS_TRAVAS = {"agente": timedelta(minutes=5), "envio": timedelta(minutes=10)}
 
 
 def agora() -> datetime:
@@ -112,6 +113,7 @@ def limpar_vencidos(sessao: Session, cfg: Configuracoes) -> None:
         espaco_repo.apagar_vencidos(sessao, agora() - timedelta(hours=cfg.espaco_horas))
         for conjunto_id in espaco_repo.conjuntos_sem_espaco(sessao):
             apagar_conjunto(sessao, conjunto_id)
+        espaco_repo.apagar_usos_antigos(sessao, agora() - timedelta(hours=24))
         sessao.commit()
     except Exception:
         sessao.rollback()
@@ -146,7 +148,8 @@ def apagar_espaco(sessao: Session, visitante: Visitante) -> None:
     codigo_hash = visitante.codigo_hash()
     linha = espaco_repo.buscar_por_codigo(sessao, codigo_hash) if codigo_hash else None
     if linha is not None:
-        with trava(sessao, linha.id, "envio", EnvioEmAndamento):
+        with trava(sessao, linha.id, "envio", EnvioEmAndamento), \
+                trava(sessao, linha.id, "agente", RodadaEmAndamento):
             em_uso = espaco_repo.conjunto_em_uso(sessao, linha.id, para_mudar=True)
             espaco_repo.apagar_espaco(sessao, linha.id)
             if em_uso is not None and em_uso.conjunto_id is not None:

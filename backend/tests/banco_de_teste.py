@@ -1,5 +1,5 @@
 """Deixa o estoque_teste pronto depressa: esvazia em vez de recriar as tabelas e guarda uma cópia de um
-cenário demorado de montar (dados enviados) para restaurar a cada teste."""
+cenário demorado de montar (dados enviados, rodada do agente) para restaurar a cada teste."""
 from sqlalchemy import Engine, text
 
 from app import modelos  # noqa: F401  (registra as tabelas)

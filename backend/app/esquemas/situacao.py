@@ -28,6 +28,11 @@ class Espaco(Esquema):
     expirado: bool  # o cookie era de um espaço que não existe mais
 
 
+class AgenteNaSituacao(Esquema):
+    configurado: bool  # há modelo e chave de IA
+    liberado: bool  # quem publicou o app permite enviar dados à IA
+
+
 class Situacao(Esquema):
     tem_dados: bool
     tem_parametros: bool
@@ -35,6 +40,7 @@ class Situacao(Esquema):
     skus: int
     ultima_carga: UltimaCarga | None
     espaco: Espaco
+    agente: AgenteNaSituacao
 
 
 class ErroArquivo(Esquema):

@@ -10,7 +10,7 @@ from app.config import obter_configuracoes
 from app.dependencias import COOKIE, fabrica_de_sessoes
 from app.documentacao import DESCRICAO, GRUPOS
 from app.erros_api import ERRO_INTERNO, registrar_tratadores, resposta
-from app.rotas import (compras, dados, espaco, estoque_parado, parametros, rupturas, simulador, situacao, skus,
+from app.rotas import (agente, compras, dados, espaco, estoque_parado, parametros, rupturas, simulador, situacao, skus,
                        visao_geral)
 
 SEGUNDOS_NO_DIA = 24 * 3600
@@ -71,7 +71,7 @@ def criar_app(frontend_url: str | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api")
     for modulo in (situacao, dados, parametros, visao_geral, compras, rupturas, estoque_parado, skus, simulador,
-                   espaco):
+                   agente, espaco):
         api.include_router(modulo.roteador)
     app.include_router(api)
     return app

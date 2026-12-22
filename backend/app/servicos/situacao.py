@@ -5,7 +5,7 @@ from app.repositorios import carga_repo, dados_repo, parametros_repo
 from app.servicos.espacos import Visitante
 
 
-def obter(sessao: Session, visitante: Visitante) -> dict:
+def obter(sessao: Session, visitante: Visitante, ia_configurada: bool) -> dict:
     escopo = visitante.escopo
     skus = dados_repo.contar_skus(sessao, escopo.conjunto_id)
     carga = carga_repo.obter_ultima_carga(sessao, escopo.conjunto_id)
@@ -17,4 +17,5 @@ def obter(sessao: Session, visitante: Visitante) -> dict:
         "ultima_carga": None if carga is None else {
             "carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes},
         "espaco": {"expira_em": visitante.expira_em, "expirado": visitante.expirado},
+        "agente": {"configurado": ia_configurada, "liberado": visitante.cfg.ia_permitir_dados_proprios},
     }

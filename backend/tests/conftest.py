@@ -1,4 +1,5 @@
 """Fixtures. Testes de banco só rodam no banco *_teste, nunca no principal."""
+import httpx
 import pytest
 from sqlalchemy.engine import make_url
 
@@ -15,6 +16,18 @@ from tests.banco_de_teste import limpar_banco
 def dados_de_exemplo():
     """Os CSVs não vêm no repositório: são gerados de novo a cada execução dos testes."""
     gerar()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def sem_rede():
+    """Nenhum teste sai da máquina, mesmo com uma chave de IA no .env. O modelo falso usa
+    httpx.MockTransport e o TestClient tem transporte próprio; só a rede real é bloqueada."""
+    def bloquear(self, pedido):
+        raise AssertionError("Um teste tentou acessar a rede.")
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(httpx.HTTPTransport, "handle_request", bloquear)
+        yield
 
 
 @pytest.fixture(scope="session")

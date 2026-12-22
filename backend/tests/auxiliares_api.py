@@ -8,8 +8,10 @@ from app.config import Configuracoes, obter_configuracoes
 from app.dados.leitor import ARQUIVOS
 from app.dependencias import obter_sessao
 from app.main import criar_app
+from app.rotas.agente import obter_cliente_ia
 from scripts.gerar_exemplo import PASTA_PADRAO
 from tests.banco_de_teste import limpar_banco
+from tests.modelo_falso import ModeloFalso
 
 FRONTEND = "http://localhost:5173"
 
@@ -32,6 +34,8 @@ def criar_cliente(motor) -> TestClient:
             yield s
 
     app.dependency_overrides[obter_sessao] = sessao_de_teste
+    # O agente nunca usa a chave do .env nos testes: modelo falso, e o envio à IA começa bloqueado.
+    app.dependency_overrides[obter_cliente_ia] = lambda: ModeloFalso().cliente
     cliente = TestClient(app, raise_server_exceptions=False)
     configurar(cliente)
     return cliente
@@ -39,7 +43,8 @@ def criar_cliente(motor) -> TestClient:
 
 def configurar(cliente: TestClient, **troca) -> None:
     """Troca as configurações da aplicação (nunca lê o .env). Os testes usam HTTP: cookie sem Secure."""
-    cfg = Configuracoes(_env_file=None, **({"cookie_secure": False} | troca))
+    cfg = Configuracoes(_env_file=None, **({"ia_permitir_dados_proprios": False, "ia_modelo": None,
+                                            "ia_chave": None, "cookie_secure": False} | troca))
     cliente.app.dependency_overrides[obter_configuracoes] = lambda: cfg
 
 
@@ -77,3 +82,6 @@ def enviar_exemplo(cliente: TestClient, arquivos: dict | None = None):
     assert r.status_code == 200, r.text
     p = cliente.put("/api/parametros", json=parametros_de_exemplo())
     assert p.status_code == 200, p.text
+
+
+CONFIRMA = {"confirmo_envio_ia": True}
