@@ -1,0 +1,21 @@
+"""Erros de negócio. As rotas (etapa 6) transformam estes em resposta 409."""
+
+
+class DadosNaoCarregados(Exception):
+    def __init__(self):
+        super().__init__("Os dados ainda não foram carregados. Envie os CSVs em POST /api/dados primeiro.")
+
+
+class ParametrosAusentes(Exception):
+    def __init__(self):
+        super().__init__("Os parâmetros ainda não foram definidos. Grave-os em PUT /api/parametros primeiro.")
+
+
+class SkuNaoEncontrado(Exception):
+    def __init__(self, sku: str):
+        self.sku = sku
+        super().__init__("SKU não encontrado no cadastro.")
+
+
+class ErroDeEntrada(Exception):
+    """Entrada inválida que o Pydantic não pega (por exemplo, nível do simulador)."""
