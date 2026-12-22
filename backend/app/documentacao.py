@@ -3,9 +3,13 @@
 DESCRICAO = """
 Ajuda a decidir o que fazer com o estoque. Tudo é recalculado na hora a partir dos dados carregados.
 
-### Primeiros passos
+### Um espaço por visitante
+O app abre vazio. Na primeira mudança ele cria um espaço só seu (cookie `espaco`), que vence depois de um tempo sem
+uso. Ninguém vê nem muda os dados de outro. `DELETE /api/espaco` apaga tudo o que é seu.
+
+### Como usar
 1. `POST /api/dados` com os 5 CSVs.
-2. `PUT /api/parametros`.
+2. `PUT /api/parametros` (também pode vir antes do envio).
 3. Consulte as demais rotas.
 
 ### Erros
@@ -17,6 +21,7 @@ Datas em `AAAA-MM-DD`. Percentuais são frações (0,12 = 12%). Valor desconheci
 
 GRUPOS = [
     {"name": "situação", "description": "O que já foi carregado."},
+    {"name": "espaço", "description": "O espaço deste visitante."},
     {"name": "dados", "description": "Envio dos CSVs."},
     {"name": "parâmetros", "description": "Orçamento, níveis de serviço, custos e campanhas."},
     {"name": "visão geral", "description": "Resumo do capital, das rupturas e das compras."},

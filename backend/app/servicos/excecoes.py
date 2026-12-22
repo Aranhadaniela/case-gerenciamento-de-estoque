@@ -19,3 +19,14 @@ class SkuNaoEncontrado(Exception):
 
 class ErroDeEntrada(Exception):
     """Entrada inválida que o Pydantic não pega (por exemplo, nível do simulador)."""
+
+
+class LimiteDeEspacos(Exception):
+    def __init__(self):
+        super().__init__("O app está no limite de visitantes com dados carregados ao mesmo tempo. Tente de novo "
+                         "mais tarde.")
+
+
+class EnvioEmAndamento(Exception):
+    def __init__(self):
+        super().__init__("Há um envio de dados em andamento neste espaço. Espere ele terminar.")

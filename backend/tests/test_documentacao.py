@@ -17,5 +17,5 @@ def test_erros_no_formato_da_api():
     for (metodo, caminho), op in ROTAS.items():
         assert not {"401", "429"} & set(op["responses"]), caminho
         assert not op.get("security"), caminho
-        if metodo in ("POST", "PUT"):
+        if metodo in ("POST", "PUT", "DELETE"):
             assert "403" in op["responses"], caminho

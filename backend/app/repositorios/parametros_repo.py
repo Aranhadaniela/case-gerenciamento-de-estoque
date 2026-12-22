@@ -1,4 +1,4 @@
-"""Parâmetros (uma linha) e campanhas. Não faz commit."""
+"""Parâmetros (uma linha) e campanhas de um espaço. Não faz commit."""
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -6,10 +6,10 @@ from app.esquemas.parametros import Campanha, NiveisServico, Parametros
 from app.modelos import CampanhaModelo, ParametrosModelo
 
 
-def salvar_parametros(sessao: Session, p: Parametros) -> None:
+def salvar_parametros(sessao: Session, espaco_id: int, p: Parametros) -> None:
     """Substitui os parâmetros e TODAS as campanhas."""
     sessao.merge(ParametrosModelo(
-        id=1,
+        espaco_id=espaco_id,
         orcamento_90_dias=p.orcamento_90_dias,
         custo_capital_ano=p.custo_capital_ano,
         custo_armazenagem_mes=p.custo_armazenagem_mes,
@@ -20,15 +20,15 @@ def salvar_parametros(sessao: Session, p: Parametros) -> None:
         limite_cobertura_dias=p.limite_cobertura_dias,
         periodo_revisao_dias=p.periodo_revisao_dias,
     ))
-    sessao.execute(delete(CampanhaModelo))
-    sessao.add_all(CampanhaModelo(nome=c.nome, inicio=c.inicio, fim=c.fim) for c in p.campanhas)
+    sessao.execute(delete(CampanhaModelo).where(CampanhaModelo.espaco_id == espaco_id))
+    sessao.add_all(CampanhaModelo(espaco_id=espaco_id, nome=c.nome, inicio=c.inicio, fim=c.fim) for c in p.campanhas)
 
 
-def obter_parametros(sessao: Session) -> Parametros | None:
-    linha = sessao.get(ParametrosModelo, 1)
+def obter_parametros(sessao: Session, espaco_id: int) -> Parametros | None:
+    linha = sessao.get(ParametrosModelo, espaco_id, populate_existing=True)
     if linha is None:
         return None
-    campanhas = sessao.scalars(select(CampanhaModelo).order_by(CampanhaModelo.inicio, CampanhaModelo.id))
+    campanhas = sessao.scalars(select(CampanhaModelo).where(CampanhaModelo.espaco_id == espaco_id).order_by(CampanhaModelo.inicio, CampanhaModelo.id))
     return Parametros(
         orcamento_90_dias=linha.orcamento_90_dias,
         custo_capital_ano=linha.custo_capital_ano,

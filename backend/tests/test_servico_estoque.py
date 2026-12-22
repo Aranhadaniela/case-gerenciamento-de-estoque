@@ -59,23 +59,23 @@ def test_ver_sku_explica_descontinuado_e_sem_dados(entradas, capsys):
 
 
 # --- com banco ---
-def test_calcular_sem_dados_levanta_erro_claro(sessao):
+def test_calcular_sem_dados_levanta_erro_claro(sessao, escopo):
     with pytest.raises(DadosNaoCarregados, match="dados ainda não foram carregados"):
-        parametros_estoque.calcular(sessao)
+        parametros_estoque.calcular(sessao, escopo)
 
 
-def test_calcular_sem_parametros_levanta_erro_claro(sessao):
+def test_calcular_sem_parametros_levanta_erro_claro(sessao, escopo):
     conteudos = {p.name: p.read_bytes() for p in PASTA_PADRAO.glob("*.csv")}
-    carga_dados.carregar(conteudos, sessao)
+    carga_dados.carregar(conteudos, sessao, escopo.conjunto_id)
     with pytest.raises(ParametrosAusentes, match="parâmetros ainda não foram definidos"):
-        parametros_estoque.calcular(sessao)
+        parametros_estoque.calcular(sessao, escopo)
 
 
-def test_resultado_do_banco_e_igual_ao_dos_arquivos(sessao, entradas):
+def test_resultado_do_banco_e_igual_ao_dos_arquivos(sessao, escopo, entradas):
     conteudos = {p.name: p.read_bytes() for p in PASTA_PADRAO.glob("*.csv")}
-    carga_dados.carregar(conteudos, sessao)
-    parametros_servico.salvar(sessao, entradas[1])
-    do_banco, ref_banco = parametros_estoque.calcular(sessao)
+    carga_dados.carregar(conteudos, sessao, escopo.conjunto_id)
+    parametros_servico.salvar(sessao, escopo.espaco_id, entradas[1])
+    do_banco, ref_banco = parametros_estoque.calcular(sessao, escopo)
     dos_arquivos, ref = parametros_estoque.calcular_de_tabelas(*entradas)
     assert ref_banco == ref
     a = do_banco.sort_values("sku").reset_index(drop=True)
@@ -119,25 +119,25 @@ def test_ver_totais_roda_com_o_exemplo(entradas, capsys):
     assert ver_totais.mostrar_sku("NAO-EXISTE", *entradas) == 1
 
 
-def test_estoque_parado_do_banco_guarda_o_status_da_acao(sessao, entradas):
+def test_estoque_parado_do_banco_guarda_o_status_da_acao(sessao, escopo, entradas):
     from app.repositorios import acoes_repo
     from app.servicos import estoque_parado
     conteudos = {p.name: p.read_bytes() for p in PASTA_PADRAO.glob("*.csv")}
-    carga_dados.carregar(conteudos, sessao)
-    parametros_servico.salvar(sessao, entradas[1])
-    acoes_repo.salvar_acao(sessao, "SKU-027", "decidido", "liquidar em lote")
+    carga_dados.carregar(conteudos, sessao, escopo.conjunto_id)
+    parametros_servico.salvar(sessao, escopo.espaco_id, entradas[1])
+    acoes_repo.salvar_acao(sessao, escopo.espaco_id, "SKU-027", "decidido", "liquidar em lote")
     sessao.commit()
-    detalhe = estoque_parado.calcular(sessao)["detalhe"].set_index("sku")
+    detalhe = estoque_parado.calcular(sessao, escopo)["detalhe"].set_index("sku")
     assert detalhe.loc["SKU-027", "acao_status"] == "decidido"
     assert detalhe.loc["SKU-027", "acao_observacao"] == "liquidar em lote"
     assert detalhe.loc["SKU-026", "acao_status"] == "pendente"
 
 
-def test_sem_dados_os_servicos_novos_levantam_o_mesmo_erro(sessao):
+def test_sem_dados_os_servicos_novos_levantam_o_mesmo_erro(sessao, escopo):
     from app.servicos import estoque_parado, rupturas
     for servico in (rupturas, estoque_parado):
         with pytest.raises(DadosNaoCarregados):
-            servico.calcular(sessao)
+            servico.calcular(sessao, escopo)
 
 
 # --- etapa 4: compras em 90 dias ---
@@ -181,12 +181,12 @@ def test_ver_compras_roda_com_o_exemplo(entradas, capsys):
     assert ver_compras.mostrar_sku("NAO-EXISTE", *entradas) == 1
 
 
-def test_compras_do_banco_igual_ao_dos_arquivos(sessao, entradas):
+def test_compras_do_banco_igual_ao_dos_arquivos(sessao, escopo, entradas):
     from app.servicos import compras
     conteudos = {p.name: p.read_bytes() for p in PASTA_PADRAO.glob("*.csv")}
-    carga_dados.carregar(conteudos, sessao)
-    parametros_servico.salvar(sessao, entradas[1])
-    do_banco = compras.calcular(sessao)["totais"]
+    carga_dados.carregar(conteudos, sessao, escopo.conjunto_id)
+    parametros_servico.salvar(sessao, escopo.espaco_id, entradas[1])
+    do_banco = compras.calcular(sessao, escopo)["totais"]
     dos_arquivos = compras.calcular_de_tabelas(*entradas)["totais"]
     for chave in ("necessidade_total", "dentro_do_orcamento", "sugestoes", "margem_protegida"):
         assert do_banco[chave] == pytest.approx(dos_arquivos[chave])
@@ -244,15 +244,15 @@ def test_simulador_recusa_nivel_fora_de_50_a_99_9(entradas):
             simulador.simular_de_tabelas(*entradas, nivel_extra=nivel)
 
 
-def test_simulador_nao_grava_nada_no_banco(sessao, entradas):
+def test_simulador_nao_grava_nada_no_banco(sessao, escopo, entradas):
     from app.servicos import simulador
     from app.repositorios import dados_repo
     conteudos = {p.name: p.read_bytes() for p in PASTA_PADRAO.glob("*.csv")}
-    carga_dados.carregar(conteudos, sessao)
-    parametros_servico.salvar(sessao, entradas[1])
-    antes = (dados_repo.contar_linhas(sessao), parametros_servico.obter(sessao))
-    simulador.simular(sessao, nivel_extra=0.97)
-    assert (dados_repo.contar_linhas(sessao), parametros_servico.obter(sessao)) == antes
+    carga_dados.carregar(conteudos, sessao, escopo.conjunto_id)
+    parametros_servico.salvar(sessao, escopo.espaco_id, entradas[1])
+    antes = (dados_repo.contar_skus(sessao, escopo.conjunto_id), parametros_servico.obter(sessao, escopo.espaco_id))
+    simulador.simular(sessao, escopo, nivel_extra=0.97)
+    assert (dados_repo.contar_skus(sessao, escopo.conjunto_id), parametros_servico.obter(sessao, escopo.espaco_id)) == antes
 
 
 def test_ver_simulador_aceita_nivel_com_virgula_ou_ponto_e_mostra_sku(entradas, capsys):

@@ -23,12 +23,18 @@ class UltimaCarga(Esquema):
     ajustes: list[AjusteCarga]
 
 
+class Espaco(Esquema):
+    expira_em: datetime | None  # null = este visitante não tem espaço
+    expirado: bool  # o cookie era de um espaço que não existe mais
+
+
 class Situacao(Esquema):
     tem_dados: bool
     tem_parametros: bool
     data_referencia: date | None
     skus: int
     ultima_carga: UltimaCarga | None
+    espaco: Espaco
 
 
 class ErroArquivo(Esquema):

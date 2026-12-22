@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.calculo.demanda import montar_grade
 from app.calculo.ruptura import estimar_venda_perdida, resumir_venda_perdida
 from app.esquemas.parametros import Parametros
-from app.servicos.entradas import carregar_entradas, preparar
+from app.servicos.entradas import Escopo, carregar_entradas, preparar
 
 
 def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros) -> dict:
@@ -20,5 +20,5 @@ def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros
     return {"por_sku": por_sku, "dias": dias, "totais": totais, "data_referencia": data_ref}
 
 
-def calcular(sessao: Session) -> dict:
-    return calcular_de_tabelas(*carregar_entradas(sessao))
+def calcular(sessao: Session, escopo: Escopo) -> dict:
+    return calcular_de_tabelas(*carregar_entradas(sessao, escopo))

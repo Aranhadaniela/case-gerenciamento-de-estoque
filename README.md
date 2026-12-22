@@ -4,7 +4,10 @@ Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de
 ativos e descontinuados. Este repositório tem só o **backend** (uma API em Python). O frontend ainda **não existe**
 (ver [Frontend](#frontend)).
 
-Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado é salvo no banco.
+Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco.
+
+O app não tem login: cada visitante tem um [espaço separado](#10-um-espaço-por-visitante). Ele **abre vazio** e pede os
+CSVs de quem está usando.
 
 ## Sumário
 
@@ -17,6 +20,7 @@ Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados
 7. [Limpeza dos dados](#7-limpeza-dos-dados)
 8. [Segurança](#8-segurança)
 9. [Decisões e limites](#9-decisões-e-limites)
+10. [Um espaço por visitante](#10-um-espaço-por-visitante)
 
 ---
 
@@ -51,8 +55,8 @@ Todos em CSV, UTF-8, com datas no formato `AAAA-MM-DD`. A primeira linha é o ca
 - Pedido **em aberto** é a linha de `compras.csv` com `data_recebimento` vazia.
 - Os parâmetros (orçamento, nível de serviço etc.) não vão em CSV: são gravados pela API (`PUT /api/parametros`).
 
-Para experimentar, há um conjunto **fictício** completo (30 SKUs, 18 meses até 2026-06-30). **Os CSVs não ficam no
-repositório:** são criados em `dados_exemplo/` pelo script `scripts.gerar_exemplo` (ver [passo 4](#passo-4-dados-fictícios-opcional-para-experimentar)).
+O app não traz dados. Para testar, há um conjunto **fictício** completo (30 SKUs, 18 meses até 2026-06-30). **Os CSVs não ficam no
+repositório:** são criados em `dados_exemplo/` pelo script `scripts.gerar_exemplo` (ver [passo 4](#passo-4-banco-e-dados-fictícios-opcional)).
 
 ---
 
@@ -109,8 +113,15 @@ Abra `backend/.env` e troque `TROQUE_A_SENHA` pela senha do passo 1. O arquivo `
 | `FRONTEND_URL` | único endereço aceito pelo CORS e pela checagem de `Origin` | `http://localhost:5173` |
 | `API_PORT` | porta da API (o endereço é sempre `127.0.0.1`) | `8000` |
 | `MAX_UPLOAD_MB` | tamanho máximo de cada CSV enviado | `25` |
+| `ESPACO_HORAS` | validade de um espaço, contada do último uso | `24` |
+| `LIMITE_ESPACOS_COM_DADOS` | espaços com CSVs próprios ao mesmo tempo | `10` |
+| `COOKIE_SECURE` | cookie só por HTTPS. `false` **só** em desenvolvimento; publicado, precisa ser `true` | `true` (no `.env.example`: `false`) |
 
-### Passo 4: dados fictícios (opcional, para experimentar)
+### Passo 4: banco e dados fictícios (opcional)
+
+**Ao subir, a API cria as tabelas, vazias.** Não há carga inicial: os dados entram por `POST /api/dados`.
+
+Para experimentar sem dados seus, gere os arquivos fictícios e envie-os à mão:
 
 ```bash
 python -m scripts.gerar_exemplo      # cria os CSVs e o parametros.json em dados_exemplo/
@@ -119,8 +130,14 @@ python -m scripts.gerar_exemplo      # cria os CSVs e o parametros.json em dados
 O gerador simula 30 produtos inventados, dia a dia, e inclui de propósito os casos que o app trata (ruptura, item parado,
 compra em caixa, pedido em aberto, vendas repetidas, estoque negativo, dias sem leitura). Ele usa semente fixa e a versão do
 `numpy` está fixada em `requirements.txt`, então os arquivos saem **sempre iguais**. Rodá-lo de novo sobrescreve os de
-`dados_exemplo/`. Para gerar em outra pasta: `python -m scripts.gerar_exemplo CAMINHO_DA_PASTA`.
-A pasta `dados_exemplo/` serve aos testes, aos [scripts de conferência](#scripts-de-conferência) e ao envio manual.
+`dados_exemplo/`. Para gerar em outra pasta: `python -m scripts.gerar_exemplo CAMINHO_DA_PASTA`. A pasta `dados_exemplo/`
+serve aos testes, aos [scripts de conferência](#scripts-de-conferência) e ao envio manual; a API não a lê.
+
+**Banco criado por uma versão anterior:** as tabelas mudaram e não há migração. A API não sobe e pede para rodar:
+
+```bash
+python -m scripts.recriar_banco      # APAGA todas as tabelas do app e cria de novo; pede o nome do banco
+```
 
 ### Passo 5: subir a API e testar em `/docs`
 
@@ -129,10 +146,21 @@ python -m app.servidor
 ```
 
 O terminal mostra `API em http://127.0.0.1:8000/docs`. Abra esse endereço no navegador (página de documentação interativa).
-O app abre direto: clique em **Try it out** e chame, por exemplo, `GET /api/situacao` e `GET /api/visao-geral`.
+O app abre vazio: `GET /api/situacao` responde com `tem_dados: false`, e as rotas de cálculo, `409 dados_nao_carregados`.
 
-Se você ainda não enviou dados, as rotas de cálculo respondem **409** com o código `dados_nao_carregados`; sem parâmetros,
-`parametros_ausentes`. Pela própria API, envie os 5 CSVs em `POST /api/dados` e os parâmetros em `PUT /api/parametros`.
+Envie os 5 CSVs em `POST /api/dados` e os parâmetros em `PUT /api/parametros`, em qualquer ordem (sem parâmetros, o cálculo
+responde `409 parametros_ausentes`). Para experimentar, use os arquivos de `dados_exemplo/`. Pelo `/docs`, o navegador guarda o
+cookie sozinho. Pelo terminal, guarde-o em um arquivo **fora do repositório** e use sempre o mesmo:
+
+```bash
+C=~/estoque-cookie.txt; P=/caminho/da/sua/pasta
+curl -b $C -c $C http://127.0.0.1:8000/api/dados \
+  -F skus=@$P/skus.csv -F vendas=@$P/vendas_diarias.csv -F estoque=@$P/estoque_diario.csv \
+  -F compras=@$P/compras.csv -F fornecedores=@$P/fornecedores.csv
+curl -b $C -c $C -X PUT http://127.0.0.1:8000/api/parametros -H 'Content-Type: application/json' -d @$P/parametros.json
+```
+
+O terminal e o navegador são **visitantes diferentes**: o que um envia, o outro não vê.
 
 **Para parar a API:** volte ao terminal onde ela roda e aperte `Ctrl + C`.
 
@@ -161,13 +189,22 @@ Nos erros de conexão, a API **não sobe**: o terminal mostra o erro e termina c
 | **Porta já em uso** | A API chega a imprimir `Application startup complete.` e em seguida `ERROR:    [Errno 98] error while attempting to bind on address ('127.0.0.1', 8000): address already in use` (o número e o texto mudam no macOS e no Windows) | Feche o outro programa que usa a porta, ou mude `API_PORT` no `.env`. |
 | **Comando fora de `backend/`** | `Error while finding module specification for 'app.servidor' (ModuleNotFoundError: No module named 'app')` | Entre em `backend/` (`cd backend`) e rode de novo. |
 
-Se o banco cair **depois** que a API subiu, quem chama recebe `500` com `"codigo": "erro_interno"` (sem detalhes)
+O script que usa banco (`recriar_banco`) lê o mesmo `.env`; com o banco fora do ar ele termina com o mesmo erro de conexão. Se o banco cair **depois** que a API subiu, quem chama recebe `500` com `"codigo": "erro_interno"` (sem detalhes)
 e o detalhe fica só no terminal da API.
 
 ### Frontend
 
-**O frontend ainda não existe.** Ele será um projeto separado, em uma pasta própria (por exemplo `frontend/`), e falará com a
-API em `/api`. A API já aceita pedidos vindos de `FRONTEND_URL` (CORS). Nada do frontend foi implementado.
+**O frontend ainda não existe.** Ele será um projeto separado, em uma pasta própria (por exemplo `frontend/`), e chamará a
+API por **caminho relativo** (`fetch("/api/...")`): em desenvolvimento pelo proxy do Vite, e publicado no mesmo endereço.
+Para o navegador é a mesma origem, então o cookie funciona sem CORS com credenciais (que fica desligado).
+
+```js
+// vite.config.js
+export default { server: { proxy: { "/api": "http://127.0.0.1:8000" } } };
+```
+
+`FRONTEND_URL` é o endereço que o navegador mostra (`http://localhost:5173` em desenvolvimento; o endereço público quando
+publicado): é o valor aceito na checagem de `Origin`.
 
 ---
 
@@ -179,8 +216,8 @@ Dentro de `backend/`, com o ambiente virtual ativado:
 python -m pytest -q
 ```
 
-Os testes usam **só dados fictícios** (gerados de novo em `dados_exemplo/` a cada execução) e rodam em um banco **separado**, `estoque_teste` (variável `DATABASE_URL_TESTE`).
-O motivo: cada teste de banco **apaga e recria as tabelas** para começar do zero. Isso nunca pode acontecer no banco de uso.
+Os testes usam **só dados fictícios** (gerados de novo em `dados_exemplo/` a cada execução e enviados como um visitante enviaria) e rodam em um banco **separado**, `estoque_teste` (variável `DATABASE_URL_TESTE`).
+O motivo: cada teste de banco **apaga o que há nas tabelas** (ou as recria) para começar do zero. Os cenários demorados são copiados para um esquema à parte do próprio `estoque_teste` e restaurados de lá. Isso nunca pode acontecer no banco de uso.
 Por isso o `conftest.py` tem travas e aborta a execução se:
 
 - `DATABASE_URL_TESTE` for igual a `DATABASE_URL`;
@@ -188,7 +225,8 @@ Por isso o `conftest.py` tem travas e aborta a execução se:
 
 Se `DATABASE_URL_TESTE` não estiver definida, os testes de banco são **ignorados** (os de cálculo puro continuam).
 Os testes cobrem: leitura e validação, limpeza, cada regra de cálculo, o banco, cada rota (sucesso e erros 403, 404, 409
-e 422), o acesso sem login e a checagem de `Origin`.
+e 422), o acesso sem login, a checagem de `Origin`, o cookie, a validade, os limites e o isolamento entre visitantes. Este
+último percorre **todas as rotas**: uma rota nova sem entrada em `tests/test_espacos.py` faz a suíte falhar.
 
 ---
 
@@ -229,7 +267,7 @@ meia dúzia de linhas escritas à mão, conferida com lápis e papel, e rodar ig
 **Por que os resultados não são salvos:** o que o app mostra sempre bate com os dados e os parâmetros **de agora**. Não há risco
 de olhar um número velho depois de mudar um parâmetro, e não há tabela de resultados para manter em dia. O preço é recalcular a
 cada chamada (com centenas de SKUs, pode levar alguns segundos, sobretudo no simulador). Além dos dados carregados, só o que as pessoas **decidem** é
-gravado (parâmetros, campanhas e decisões do estoque parado).
+gravado (parâmetros, campanhas e decisões do estoque parado), sempre por espaço.
 
 ---
 
@@ -239,8 +277,9 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 
 | Método e caminho | O que faz |
 |---|---|
-| `GET /api/situacao` | O que já foi carregado: dados, parâmetros, data de referência, última carga (arquivos e ajustes automáticos). Sempre responde. |
-| `POST /api/dados` | Recebe os 5 CSVs (campos `skus`, `vendas`, `estoque`, `compras`, `fornecedores`) e **substitui** os dados. Com qualquer erro, `422` com a situação dos 5 arquivos (`ok`, `com_erro`, `nao_conferido`) e nada é gravado. |
+| `GET /api/situacao` | O que este visitante vê: dados, parâmetros, data de referência, última carga e o `espaco` (`expira_em`, `expirado`). Sempre responde. |
+| `DELETE /api/espaco` | Apaga tudo o que é deste visitante e o cookie. Responde `204`, mesmo sem espaço. |
+| `POST /api/dados` | Recebe os 5 CSVs (campos `skus`, `vendas`, `estoque`, `compras`, `fornecedores`) e passa a usá-los **neste espaço**. Com qualquer erro, `422` com a situação dos 5 arquivos (`ok`, `com_erro`, `nao_conferido`) e nada é gravado. |
 | `GET /api/parametros` | Parâmetros atuais. Sem nada gravado: `definidos: false`. |
 | `PUT /api/parametros` | Grava os parâmetros e as campanhas (percentuais como fração: 0,12 = 12%). |
 | `GET /api/visao-geral` | Capital em estoque dividido sem sobreposição, estoque parado, rupturas, compras do grupo "agora" e SKUs no ponto de pedido. |
@@ -255,7 +294,8 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 
 Códigos de erro mais comuns: `403 origem_nao_permitida`, `404 sku_nao_encontrado`,
 `409 dados_nao_carregados` ou `parametros_ausentes`, `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
-no envio de dados), `500 erro_interno`. A lista completa de campos de cada resposta está em `/docs`.
+no envio de dados), `409 envio_em_andamento`, `503 limite_de_espacos`,
+`500 erro_interno`. Toda resposta de `/api` sai com `Cache-Control: no-store`. A lista completa de campos de cada resposta está em `/docs`.
 
 ---
 
@@ -311,16 +351,17 @@ precisa comprar justamente o que está faltando. Por isso, demanda ou prazo desc
 
 ## 8. Segurança
 
-**Não há login, por escolha de escopo:** o app abre direto, e quem consegue acessar a API pode ver os dados, substituí-los
-e mudar parâmetros e decisões. Por isso, por enquanto, ela **só roda localmente**: sobe sempre em `127.0.0.1` (não dá para
-mudar por configuração). Qualquer pessoa ou programa com acesso a esta máquina consegue usá-la.
+**Não há login, por escolha de escopo:** o app abre direto. O que separa os visitantes é o [cookie do espaço](#10-um-espaço-por-visitante):
+um não vê nem muda os dados do outro, mas quem tiver o cookie de alguém entra no espaço dessa pessoa. Por enquanto a API
+**só roda localmente**: sobe sempre em `127.0.0.1` (não dá para mudar por configuração).
 
 **Para usar com dados reais em uma empresa, seria preciso acrescentar controle de acesso.**
 
 O que a API faz hoje:
 
 - **Origem:** em `POST`, `PUT` e `DELETE`, um cabeçalho `Origin` diferente do frontend e da própria API recebe `403`. Pedidos sem
-  esse cabeçalho (terminal, `curl`) passam. O CORS aceita só `FRONTEND_URL`.
+  esse cabeçalho (terminal, `curl`) passam. O CORS aceita só `FRONTEND_URL`, sem credenciais.
+- **Cookie:** `HttpOnly`, `SameSite=Lax`, `Secure` (`COOKIE_SECURE`), sem dados pessoais. O banco guarda só o SHA-256 do código.
 - **Envio de arquivos:** cada CSV tem tamanho máximo (`MAX_UPLOAD_MB`).
 - **Erros:** todos no mesmo formato; o `500` devolve só uma mensagem genérica, e o detalhe fica no log do servidor.
 
@@ -328,9 +369,10 @@ O que a API faz hoje:
 
 Este app **não está pronto para a internet**. Antes disso, é preciso:
 
-1. **Controle de acesso** (quem entra e o que cada pessoa pode fazer) e registro de quem mudou o quê.
-2. **HTTPS**. O app não faz HTTPS sozinho: precisa de um servidor na frente (proxy reverso) e de um endereço público, que não
-   fazem parte deste projeto.
+1. **HTTPS** (com `COOKIE_SECURE=true`). O app não faz HTTPS sozinho: precisa de um servidor na frente (proxy reverso) e de
+   um endereço público, que não fazem parte deste projeto.
+2. **Limites no proxy:** tamanho total do pedido e quantidade de pedidos por minuto. Espaços só com parâmetros não têm limite
+   de quantidade (são pequenos e vencem).
 3. **Backup do banco** e plano de restauração.
 4. Decidir se `/docs` continua aberto.
 
@@ -342,9 +384,9 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 - **Uma aplicação só, sem filas nem microsserviços:** o volume (centenas de SKUs) cabe em um processo; menos peças, menos erros.
 - **Banco PostgreSQL e tabelas criadas automaticamente** (`create_all`): simples de instalar. Não há migrações: se uma tabela existente
-  ganhar uma coluna em uma versão futura, será preciso ajustar o banco à mão.
+  ganhar uma coluna em uma versão futura, será preciso recriar o banco (`scripts.recriar_banco`) ou ajustá-lo à mão.
 - **Cálculo em funções puras:** testável com poucas linhas e fácil de conferir (ver [Arquitetura](#4-arquitetura)).
-- **Tudo recalculado, nada salvo:** ver [Arquitetura](#4-arquitetura).
+- **Cálculo sempre refeito, nunca salvo**: ver [Arquitetura](#4-arquitetura).
 - **Sem login:** fora do escopo, para manter o app pequeno (ver [Segurança](#8-segurança)).
 
 **O que são estimativas** (e não fatos)
@@ -361,8 +403,29 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 **O que ficou de fora**
 
 - **Frontend** (ainda não existe).
-- **Login e controle de acesso.**
+- **Login e controle de acesso** (o cookie só separa os espaços).
 - **Docker** (a instalação é manual, como acima).
 - **Filas e tarefas em segundo plano.**
 - **Integração com ERP** (os dados entram por CSV).
 - Cache e paginação (as listas vêm inteiras) e migrações de banco.
+
+---
+
+## 10. Um espaço por visitante
+
+- **Sem cookie:** não há dados. Só ler não grava nada.
+- **Primeira mudança** (parâmetros ou envio de CSVs): o app cria o espaço e grava o cookie `espaco`. Pedido recusado não
+  cria nada.
+- **Enviar CSVs:** cria um conjunto novo e apaga o anterior do espaço na mesma transação; com erro, nada muda. Parâmetros e
+  decisões continuam. Um envio por vez em cada espaço
+  (`409 envio_em_andamento`).
+- **Validade:** `ESPACO_HORAS` desde o último uso (gravado no máximo a cada 5 minutos). Cookie inválido ou vencido vale como
+  nenhum, sem erro. Os vencidos são apagados quando alguém cria um espaço ou envia dados (não há agendador).
+- **Lotação:** até `LIMITE_ESPACOS_COM_DADOS` espaços com CSVs; depois, `503 limite_de_espacos`. Ninguém ativo é apagado.
+- **Apagar:** `DELETE /api/espaco` apaga dados, parâmetros, decisões e o cookie. Durante um envio, responde `409`.
+
+**No banco:** `conjuntos_dados` e `espacos` (hash do cookie, conjunto em uso, criação, último uso). As tabelas de dados e
+`ultima_carga` têm `conjunto_id`; parâmetros, campanhas e decisões têm `espaco_id`. Só os `repositorios/` filtram
+por esses campos, e eles são argumentos obrigatórios.
+
+**Tamanho de referência:** 500 SKUs e 366 mil linhas levaram cerca de 16 s para enviar e ocupam cerca de 37 MB.

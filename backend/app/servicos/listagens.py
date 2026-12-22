@@ -4,7 +4,6 @@ Regra: os FILTROS vêm DEPOIS dos cálculos. O orçamento, as aprovações e as 
 com todos os SKUs; o filtro só escolhe quais linhas mostrar e recalcula os totais dessas linhas.
 """
 import pandas as pd
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.calculo.abc import classificar_abc
@@ -15,12 +14,11 @@ from app.calculo.orcamento import MOTIVO_DEPENDE, MOTIVO_MARGEM, MOTIVO_SALDO
 from app.calculo.ruptura import OBSERVACAO as OBSERVACAO_RUPTURA
 from app.calculo.ruptura import lista_do_periodo, totalizar
 from app.esquemas.parametros import Parametros
-from app.modelos import SkuModelo
-from app.repositorios import acoes_repo
+from app.repositorios import acoes_repo, dados_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import rupturas as servico_rupturas
-from app.servicos.entradas import carregar_entradas
+from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.excecoes import DadosNaoCarregados, SkuNaoEncontrado
 
 OBSERVACAO_COMPRAS = (
@@ -133,8 +131,8 @@ def listar_compras(resultado: dict, tabelas: dict, parametros: Parametros, forne
     }
 
 
-def compras(sessao: Session, **filtros) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
+def compras(sessao: Session, escopo: Escopo, **filtros) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
     resultado = servico_compras.calcular_de_tabelas(tabelas, parametros)
     return listar_compras(resultado, tabelas, parametros, **filtros)
 
@@ -155,8 +153,8 @@ def listar_rupturas(resultado: dict, tabelas: dict, periodo: str, fornecedor=Non
             "observacao": OBSERVACAO_RUPTURA}
 
 
-def rupturas(sessao: Session, periodo: str = "90d", **filtros) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
+def rupturas(sessao: Session, escopo: Escopo, periodo: str = "90d", **filtros) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
     resultado = servico_rupturas.calcular_de_tabelas(tabelas, parametros)
     return listar_rupturas(resultado, tabelas, periodo, **filtros)
 
@@ -208,20 +206,24 @@ def listar_estoque_parado(resultado: dict, tabelas: dict, fornecedor=None, categ
             "nao_avaliados": nao_avaliados}
 
 
-def estoque_parado(sessao: Session, **filtros) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
-    resultado = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao))
+def estoque_parado(sessao: Session, escopo: Escopo, **filtros) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
+    resultado = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
     return listar_estoque_parado(resultado, tabelas, **filtros)
 
 
-def salvar_decisao(sessao: Session, sku: str, status: str, observacao: str) -> dict:
+def conferir_sku(sessao: Session, escopo: Escopo, sku: str) -> None:
     """Aceita qualquer SKU do cadastro. 409 se não há dados; 404 se o SKU não existe."""
-    if sessao.scalar(select(func.count()).select_from(SkuModelo)) == 0:
+    if dados_repo.contar_skus(sessao, escopo.conjunto_id) == 0:
         raise DadosNaoCarregados()
-    if sessao.get(SkuModelo, sku) is None:
+    if not dados_repo.existe_sku(sessao, escopo.conjunto_id, sku):
         raise SkuNaoEncontrado(sku)
+
+
+def salvar_decisao(sessao: Session, escopo: Escopo, sku: str, status: str, observacao: str) -> dict:
+    """Grava no espaço de `escopo`. O SKU já foi conferido por `conferir_sku`."""
     try:
-        acoes_repo.salvar_acao(sessao, sku, status, observacao)
+        acoes_repo.salvar_acao(sessao, escopo.espaco_id, sku, status, observacao)
         sessao.commit()
     except Exception:
         sessao.rollback()

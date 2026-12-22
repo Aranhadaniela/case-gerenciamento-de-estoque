@@ -7,7 +7,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as ErroHttp
 
 from app.calculo.simulador import NivelDeServicoInvalido
-from app.servicos.excecoes import DadosNaoCarregados, ParametrosAusentes, SkuNaoEncontrado
+from app.servicos.excecoes import (DadosNaoCarregados, EnvioEmAndamento, LimiteDeEspacos, ParametrosAusentes,
+                                   SkuNaoEncontrado)
 
 log = logging.getLogger("estoque.api")
 
@@ -30,6 +31,7 @@ def resposta(status: int, codigo: str, mensagem: str, detalhes=None) -> JSONResp
     return JSONResponse(status_code=status, content={"codigo": codigo, "mensagem": mensagem, "detalhes": detalhes})
 
 
+ERRO_INTERNO = "Erro interno. Tente de novo; se continuar, avise quem mantém o sistema."
 CODIGOS_HTTP = {404: "nao_encontrado", 405: "metodo_nao_permitido", 413: "arquivo_grande_demais"}
 
 
@@ -41,6 +43,14 @@ def registrar_tratadores(app: FastAPI) -> None:
     @app.exception_handler(ParametrosAusentes)
     async def _sem_parametros(_: Request, e: ParametrosAusentes):
         return resposta(409, "parametros_ausentes", str(e))
+
+    @app.exception_handler(LimiteDeEspacos)
+    async def _cheio(_: Request, e: LimiteDeEspacos):
+        return resposta(503, "limite_de_espacos", str(e))
+
+    @app.exception_handler(EnvioEmAndamento)
+    async def _envio(_: Request, e: EnvioEmAndamento):
+        return resposta(409, "envio_em_andamento", str(e))
 
     @app.exception_handler(SkuNaoEncontrado)
     async def _sku(_: Request, e: SkuNaoEncontrado):
@@ -72,4 +82,4 @@ def registrar_tratadores(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def _inesperado(_: Request, e: Exception):
         log.exception("Erro inesperado")  # o detalhe fica só no log
-        return resposta(500, "erro_interno", "Erro interno. Tente de novo; se continuar, avise quem mantém o sistema.")
+        return resposta(500, "erro_interno", ERRO_INTERNO)

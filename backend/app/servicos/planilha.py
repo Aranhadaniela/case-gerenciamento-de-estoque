@@ -16,7 +16,7 @@ from app.repositorios import acoes_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import listagens
-from app.servicos.entradas import carregar_entradas
+from app.servicos.entradas import Escopo, carregar_entradas
 
 FORMATO_DATA = "DD/MM/YYYY"
 FORMATO_REAIS = '"R$" #,##0.00'
@@ -170,9 +170,9 @@ def construir(compras: dict, parado: dict) -> bytes:
     return saida.getvalue()
 
 
-def gerar(sessao: Session) -> tuple[bytes, pd.Timestamp]:
-    tabelas, parametros = carregar_entradas(sessao)
+def gerar(sessao: Session, escopo: Escopo) -> tuple[bytes, pd.Timestamp]:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
     com = servico_compras.calcular_de_tabelas(tabelas, parametros)
-    par = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao))
+    par = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
     return (construir(listagens.listar_compras(com, tabelas, parametros), listagens.listar_estoque_parado(par, tabelas)),
             com["data_referencia"])

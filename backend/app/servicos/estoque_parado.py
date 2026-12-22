@@ -6,7 +6,7 @@ from app.calculo.estoque_parado import classificar_estoque_parado
 from app.calculo.parametros_estoque import calcular_parametros_por_sku
 from app.esquemas.parametros import Parametros
 from app.repositorios import acoes_repo
-from app.servicos.entradas import carregar_entradas, preparar
+from app.servicos.entradas import Escopo, carregar_entradas, preparar
 
 STATUS_PADRAO = "pendente"
 
@@ -30,6 +30,6 @@ def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros
     return {"detalhe": detalhe, "totais": totais, "data_referencia": data_ref}
 
 
-def calcular(sessao: Session) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
-    return calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao))
+def calcular(sessao: Session, escopo: Escopo) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
+    return calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))

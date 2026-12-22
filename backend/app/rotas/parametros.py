@@ -1,23 +1,30 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.dependencias import obter_sessao
+from app.dependencias import obter_sessao, obter_visitante
 from app.esquemas.parametros import Parametros
 from app.esquemas.parametros_api import ParametrosResposta
 from app.rotas.comum import ERRO_403, ERRO_422
-from app.servicos import parametros_servico
+from app.servicos import espacos, parametros_servico
+from app.servicos.espacos import Visitante
 
 roteador = APIRouter(tags=["parâmetros"])
 
 
 @roteador.get("/parametros", summary="Ler parâmetros", response_model=ParametrosResposta)
-def ler_parametros(sessao: Session = Depends(obter_sessao)):
+def ler_parametros(sessao: Session = Depends(obter_sessao),
+                   visitante: Visitante = Depends(obter_visitante)):
     """Parâmetros atuais. Se nada foi gravado: definidos = false e os campos null."""
-    return ParametrosResposta.de(parametros_servico.obter(sessao))
+    return ParametrosResposta.de(parametros_servico.obter(sessao, visitante.escopo.espaco_id))
 
 
 @roteador.put("/parametros", summary="Gravar parâmetros", response_model=ParametrosResposta, responses={**ERRO_403, **ERRO_422})
-def gravar_parametros(parametros: Parametros, sessao: Session = Depends(obter_sessao)):
+def gravar_parametros(parametros: Parametros, sessao: Session = Depends(obter_sessao),
+                      visitante: Visitante = Depends(obter_visitante)):
     """Troca os parâmetros e TODAS as campanhas numa transação só. Percentuais são frações (0,12 = 12%)."""
-    parametros_servico.salvar(sessao, parametros)
-    return ParametrosResposta.de(parametros_servico.obter(sessao))
+    if visitante.id is None:
+        espacos.limpar_vencidos(sessao, visitante.cfg)
+    escopo = visitante.materializar(sessao)
+    parametros_servico.salvar(sessao, escopo.espaco_id, parametros)
+    visitante.confirmar()
+    return ParametrosResposta.de(parametros_servico.obter(sessao, escopo.espaco_id))

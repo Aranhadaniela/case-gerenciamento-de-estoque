@@ -356,4 +356,5 @@ def test_cors_so_para_o_endereco_do_frontend(cliente):
     assert "access-control-allow-origin" not in outro.headers
     pre = cliente.options("/api/parametros", headers={"Origin": FRONTEND, "Access-Control-Request-Method": "PUT"})
     assert pre.status_code == 200 and "PUT" in pre.headers["access-control-allow-methods"]
-    assert "DELETE" not in pre.headers["access-control-allow-methods"]
+    assert "DELETE" in pre.headers["access-control-allow-methods"]
+    assert "PATCH" not in pre.headers["access-control-allow-methods"]
