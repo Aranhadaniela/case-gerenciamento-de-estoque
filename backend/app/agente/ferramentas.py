@@ -47,9 +47,9 @@ DESCRICOES = [
 def _limite(valor) -> int:
     if valor is None:
         return LIMITE_LISTA
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor < 1:
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
         raise ErroDeRegra("'limite' deve ser um número inteiro maior que zero.")
-    return int(min(valor, LIMITE_MAXIMO))
+    return min(valor, LIMITE_MAXIMO)
 
 
 class Ferramentas:

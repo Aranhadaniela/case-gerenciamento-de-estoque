@@ -133,6 +133,7 @@ def test_mensagem_do_modelo_volta_como_veio(contexto):
     (chamada("recomendar_nivel", cenario="outro", justificativa="Sim."), "Cenário desconhecido"),
     (chamada("detalhar_skus", skus=["SKU-001"] * 11), "um a 10"),
     (chamada("listar_compras", limite="muitas"), "número inteiro"),
+    (chamada("listar_compras", limite=1.9), "número inteiro"),
     (chamada("apagar_tudo"), "Ferramenta desconhecida"),
     ({"id": "x", "type": "function", "function": {"name": "criar_rascunho", "arguments": "{ruim"}}, "JSON válido"),
 ])
