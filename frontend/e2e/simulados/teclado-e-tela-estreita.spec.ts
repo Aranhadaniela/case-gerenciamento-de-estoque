@@ -1,4 +1,3 @@
-import type { Locator, Page } from '@playwright/test'
 import type { ArquivoComErros } from '../../src/tipos/api'
 import {
   carga,
@@ -7,22 +6,12 @@ import {
   erroApi,
   expect,
   simularEnvio,
+  simularParametros,
   simularSituacao,
   test,
   vazia,
 } from '../apoio/simular'
-import { enviar, escolher, sobraLateral } from '../apoio/tela'
-
-/** Aperta Tab (ou Shift+Tab) até chegar ao alvo, conferindo o foco visível em cada parada. */
-async function irAte(page: Page, alvo: Locator, tecla = 'Tab') {
-  for (let i = 0; i < 30; i++) {
-    await page.keyboard.press(tecla)
-    const foco = page.locator(':focus')
-    if (await foco.count()) await expect(foco).toHaveCSS('outline-style', 'solid')
-    if (await alvo.evaluate((e) => e === document.activeElement)) return
-  }
-  throw new Error(`Não cheguei a ${alvo} só com ${tecla}`)
-}
+import { enviar, escolher, irAte, sobraLateral } from '../apoio/tela'
 
 test('só com o teclado: escolher, enviar e confirmar a exclusão', async ({ page }) => {
   await simularSituacao(page, vazia)
@@ -61,6 +50,7 @@ test.describe('tela de 360px', () => {
 
   test('o menu abre e fecha', async ({ page }) => {
     await simularSituacao(page, vazia)
+    await simularParametros(page)
     await page.goto('/arquivos')
     const link = page.getByRole('link', { name: 'Parâmetros' })
     await expect(link).toBeHidden()

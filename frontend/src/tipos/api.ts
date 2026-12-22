@@ -5,6 +5,8 @@ type Esquemas = components['schemas']
 
 export type Situacao = Esquemas['Situacao']
 export type UltimaCarga = Esquemas['UltimaCarga']
+export type Parametros = Esquemas['Parametros']
+export type ParametrosResposta = Esquemas['ParametrosResposta']
 
 // Escritos à mão: o /openapi.json não traz os formatos de `detalhes` dos erros.
 

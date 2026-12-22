@@ -1,4 +1,12 @@
-import { comDados, erroApi, expect, simularSituacao, test, vazia } from '../apoio/simular'
+import {
+  comDados,
+  erroApi,
+  expect,
+  simularParametros,
+  simularSituacao,
+  test,
+  vazia,
+} from '../apoio/simular'
 
 test('falha ao consultar: mostra o erro, e "Tentar de novo" recupera', async ({ page }) => {
   let ligada = false
@@ -70,6 +78,7 @@ test.describe('bloqueios', () => {
 
   test('com dados e sem parâmetros, leva para /parametros', async ({ page }) => {
     await simularSituacao(page, comDados)
+    await simularParametros(page)
     await page.goto('/compras')
     await expect(page).toHaveURL('/parametros')
     await expect(page.getByRole('heading', { name: 'Parâmetros' })).toBeVisible()

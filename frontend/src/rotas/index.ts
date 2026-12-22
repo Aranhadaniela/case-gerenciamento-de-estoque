@@ -3,6 +3,7 @@ import { useSituacao } from '@/composables/useSituacao'
 import Arquivos from '@/paginas/Arquivos.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
+import Parametros from '@/paginas/Parametros.vue'
 import type { Situacao } from '@/tipos/api'
 
 declare module 'vue-router' {
@@ -26,7 +27,7 @@ export const telas = [
   decidir('/ruptura', 'Ruptura'),
   decidir('/simulador', 'Simulador'),
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
-  { path: '/parametros', component: EmConstrucao, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
+  { path: '/parametros', component: Parametros, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
 ]
 
 const rotas = createRouter({
@@ -52,7 +53,8 @@ rotas.beforeEach(async (para) => {
   return desvio(para, situacao.value) ?? true
 })
 
-rotas.afterEach((para) => {
+rotas.afterEach((para, _, falha) => {
+  if (falha) return // a troca de tela foi cancelada
   document.title = `${para.meta.titulo} · Decisão de estoque`
 })
 

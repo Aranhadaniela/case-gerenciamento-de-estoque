@@ -1,5 +1,5 @@
 // Ações repetidas, feitas como a pessoa faz.
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export const NOMES = [
   'skus.csv',
@@ -31,3 +31,14 @@ export const sobraLateral = (page: Page) =>
   page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
+
+/** Aperta Tab (ou Shift+Tab) até chegar ao alvo, conferindo o foco visível em cada parada. */
+export async function irAte(page: Page, alvo: Locator, tecla = 'Tab') {
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press(tecla)
+    const foco = page.locator(':focus')
+    if (await foco.count()) await expect(foco).toHaveCSS('outline-style', 'solid')
+    if (await alvo.evaluate((e) => e === document.activeElement)) return
+  }
+  throw new Error(`Não cheguei a ${alvo} só com ${tecla}`)
+}

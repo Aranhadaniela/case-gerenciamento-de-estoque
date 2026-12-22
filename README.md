@@ -2,7 +2,7 @@
 
 Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de algumas centenas de SKUs,
 ativos e descontinuados. Este repositório tem o **backend** (`backend/`, uma API em Python) e o começo do
-**frontend** (`frontend/`, em Vue): por enquanto, só a tela de envio dos arquivos (ver [Frontend](#frontend)).
+**frontend** (`frontend/`, em Vue): por enquanto, as telas de envio dos arquivos e de parâmetros (ver [Frontend](#frontend)).
 
 Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco (os
 rascunhos do [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos) são documentos que a pessoa aprova, por isso são gravados).
@@ -474,7 +474,7 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 **O que ficou de fora**
 
-- **Telas do frontend** além do envio de arquivos (ainda serão criadas).
+- **Telas do frontend** além de arquivos e parâmetros (ainda serão criadas).
 - **Login e controle de acesso** (o cookie só separa os espaços).
 - **Docker** (a instalação é manual, como acima).
 - **Filas e tarefas em segundo plano.**

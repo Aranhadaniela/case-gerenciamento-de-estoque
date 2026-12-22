@@ -18,8 +18,8 @@ watch(situacao, (valor) => {
 })
 
 // Ao trocar de tela, o foco vai para o conteúdo (menos na primeira abertura).
-const pararDeFocar = roteador.afterEach(async (para, de) => {
-  if (!de.matched.length || para.path === de.path) return
+const pararDeFocar = roteador.afterEach(async (para, de, falha) => {
+  if (falha || !de.matched.length || para.path === de.path) return
   await nextTick()
   conteudo.value?.focus()
 })

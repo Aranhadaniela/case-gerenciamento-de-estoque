@@ -1,3 +1,4 @@
+import { utimesSync, writeFileSync } from 'node:fs'
 import { arquivo, carga, cinco, comDados, expect, simularSituacao, test, vazia } from '../apoio/simular'
 import { enviar, escolher, item } from '../apoio/tela'
 
@@ -68,4 +69,27 @@ test('dois cliques em Enviar geram uma só chamada', async ({ page }) => {
 
   await expect(page.getByText('Arquivos aceitos. Os dados foram gravados.')).toBeVisible()
   expect(chamadas).toBe(1)
+})
+
+test('arquivo alterado no disco depois de escolhido: pede para escolher de novo', async ({
+  page,
+}, informacoes) => {
+  const caminho = informacoes.outputPath('skus.csv')
+  writeFileSync(caminho, 'coluna\nvalor\n')
+  await escolher(page, caminho)
+  await escolher(page, cinco().filter((a) => a.name !== 'skus.csv'))
+  await expect(enviar(page)).toBeEnabled()
+
+  writeFileSync(caminho, 'coluna\noutro valor\n')
+  // Uma data de modificação claramente diferente, sem precisar esperar o relógio andar.
+  const depois = new Date(Date.now() + 60_000)
+  utimesSync(caminho, depois, depois)
+
+  await enviar(page).click() // nada chega à API: o teste falharia se chegasse
+  await expect(page.getByRole('alert')).toContainText(
+    'Não foi possível ler skus.csv. Escolha o arquivo de novo.',
+  )
+  await expect(item(page, 'skus.csv')).toContainText('Escolha de novo')
+  await expect(item(page, 'compras.csv')).toContainText('Selecionado')
+  await expect(enviar(page)).toBeDisabled()
 })
