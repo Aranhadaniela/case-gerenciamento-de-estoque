@@ -1,8 +1,8 @@
-# Decisão de estoque (backend)
+# Decisão de estoque
 
 Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de algumas centenas de SKUs,
-ativos e descontinuados. Este repositório tem só o **backend** (uma API em Python). O frontend ainda **não existe**
-(ver [Frontend](#frontend)).
+ativos e descontinuados. Este repositório tem o **backend** (`backend/`, uma API em Python) e o começo do
+**frontend** (`frontend/`, em Vue): por enquanto, só a tela de envio dos arquivos (ver [Frontend](#frontend)).
 
 Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco (os
 rascunhos do [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos) são documentos que a pessoa aprova, por isso são gravados).
@@ -202,17 +202,70 @@ e o detalhe fica só no terminal da API.
 
 ### Frontend
 
-**O frontend ainda não existe.** Ele será um projeto separado, em uma pasta própria (por exemplo `frontend/`), e chamará a
-API por **caminho relativo** (`fetch("/api/...")`): em desenvolvimento pelo proxy do Vite, e publicado no mesmo endereço.
-Para o navegador é a mesma origem, então o cookie funciona sem CORS com credenciais (que fica desligado).
+Precisa do **Node.js 24.15 ou mais novo** (ou 22.22.2+ da linha 22). Com a API no ar ([passo 5](#passo-5-subir-a-api-e-testar-em-docs)),
+em outro terminal:
 
-```js
-// vite.config.js
-export default { server: { proxy: { "/api": "http://127.0.0.1:8000" } } };
+```bash
+cd frontend
+npm install
+npm run dev        # abra http://localhost:5173
 ```
 
-`FRONTEND_URL` é o endereço que o navegador mostra (`http://localhost:5173` em desenvolvimento; o endereço público quando
-publicado): é o valor aceito na checagem de `Origin`.
+Abra sempre por **`http://localhost:5173`**: é o único endereço que a API aceita. Por `127.0.0.1:5173`, o envio é
+recusado. A porta é fixa; se estiver ocupada, o Vite não sobe. Em desenvolvimento por HTTP, use `COOKIE_SECURE=false`
+no `backend/.env` (ver `.env.example`).
+
+`npm run build` confere os tipos e gera `frontend/dist`.
+
+**Tipos da API:** `frontend/src/tipos/api.gerado.ts` é gerado a partir do `/openapi.json`, vai para o Git e não é
+editado à mão. Quando a API mudar, com ela ligada na porta 8000:
+
+```bash
+cd frontend
+npm run tipos
+```
+
+**Como está organizado** (`frontend/src`): `paginas/` (uma por tela), `componentes/`, `composables/` (buscam os dados e
+controlam carregando, erro e sucesso), `api/` (o único lugar com `fetch`), `tipos/`, `rotas/` e `estilos/`. O caminho é
+sempre página → composable → api → backend. O frontend não faz contas de estoque.
+
+As chamadas usam **caminho relativo** (`/api/...`): em desenvolvimento passam pelo proxy do Vite
+(`frontend/vite.config.ts`); publicado, o app e a API precisam ficar no mesmo endereço. Para o navegador é a mesma
+origem, então o cookie funciona sem CORS com credenciais (que fica desligado). `FRONTEND_URL` é o endereço que o
+navegador mostra: é o valor aceito na checagem de `Origin`.
+
+#### Testes de navegador (Playwright)
+
+Uma vez só, dentro de `frontend/`:
+
+```bash
+npm install
+npx playwright install chromium     # se o Linux reclamar de bibliotecas: sudo npx playwright install-deps chromium
+```
+
+Depois:
+
+```bash
+npm run e2e              # tudo: simulados e integração
+npm run e2e:simulados    # só os simulados: não precisa de Python, API nem banco
+npm run e2e:ver          # abre a interface do Playwright
+```
+
+Os testes sobem a própria API (porta **8001**, por `backend/scripts/api_teste.py`) e o próprio Vite (porta **5174**), e
+usam **só o banco `estoque_teste`**. Se uma dessas portas estiver ocupada, eles param. Não rode `python -m pytest` ao
+mesmo tempo: os dois usam o mesmo banco. Os CSVs fictícios são gerados em uma pasta temporária e apagados no fim.
+
+O `api_teste.py` pega do `backend/.env` apenas `DATABASE_URL_TESTE`, e usa o `.venv` de `backend/`. Se o `.venv` e o
+`.env` estiverem em **outra cópia do repositório**, informe os dois por variável de ambiente (ajuste o caminho):
+
+```bash
+export PYTHON_TESTE=/caminho/da/outra/copia/backend/.venv/bin/python
+export DATABASE_URL_TESTE="$(sed -n 's/^DATABASE_URL_TESTE=//p' /caminho/da/outra/copia/backend/.env)"
+npm run e2e
+```
+
+Estão em `frontend/e2e/`: `integracao/` (API de verdade), `simulados/` (respostas simuladas) e `apoio/`. Quando um teste
+falha, o print e o trace ficam em `frontend/test-results/` (`npx playwright show-trace caminho/do/trace.zip`).
 
 ---
 
@@ -421,7 +474,7 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 **O que ficou de fora**
 
-- **Frontend** (ainda não existe).
+- **Telas do frontend** além do envio de arquivos (ainda serão criadas).
 - **Login e controle de acesso** (o cookie só separa os espaços).
 - **Docker** (a instalação é manual, como acima).
 - **Filas e tarefas em segundo plano.**
