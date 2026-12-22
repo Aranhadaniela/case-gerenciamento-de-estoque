@@ -2,21 +2,22 @@
 pedido de UM SKU, para você conferir à mão.
 
 Uso (dentro de backend/):
-    python -m scripts.ver_sku CODIGO_DO_SKU            # usa o banco principal
-    python -m scripts.ver_sku CODIGO_DO_SKU --exemplo  # usa dados_exemplo/, sem banco
+    python -m scripts.ver_sku CODIGO_DO_SKU                  # usa dados_exemplo/
+    python -m scripts.ver_sku CODIGO_DO_SKU --pasta CAMINHO  # outra pasta (CSVs e parametros.json)
+
+Não usa banco.
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from app.banco import criar_fabrica_sessoes, criar_motor
 from app.calculo import constantes as k
 from app.calculo.abc import classificar_abc
 from app.calculo.demanda import intervalos_de_campanha, montar_janela
 from app.calculo.estoque_seguranca import calcular_z
 from app.calculo.lead_time import lead_times_recebidos
-from app.config import obter_configuracoes
 from app.dados.leitor import ARQUIVOS
 from app.dados.limpeza import data_de_referencia
 from app.servicos import carga_dados, parametros_estoque, parametros_servico
@@ -35,19 +36,30 @@ def _data(d):
     return d.strftime("%Y-%m-%d")
 
 
-def _entradas_do_exemplo():
-    garantir_exemplo()
-    conteudos = {arq: (PASTA_PADRAO / arq).read_bytes() for arq, _ in ARQUIVOS.values()}
+def extrair_pasta(argv: list[str]) -> tuple[Path, list[str]]:
+    """Separa `--pasta CAMINHO` (padrão: dados_exemplo/) dos outros argumentos."""
+    resto, pasta, argv = [], PASTA_PADRAO, iter(argv)
+    for a in argv:
+        if a == "--pasta":
+            pasta = Path(next(argv, ""))
+        elif a.startswith("--pasta="):
+            pasta = Path(a.split("=", 1)[1])
+        else:
+            resto.append(a)
+    return pasta, resto
+
+
+def entradas_da_pasta(pasta: Path = PASTA_PADRAO):
+    """Os 5 CSVs e o parametros.json da pasta, sem banco."""
+    if pasta == PASTA_PADRAO:
+        garantir_exemplo()
+    if not (pasta / "parametros.json").is_file():
+        raise SystemExit("A pasta precisa existir e ter os 5 CSVs e o parametros.json.")
+    conteudos = {arq: (pasta / arq).read_bytes() for arq, _ in ARQUIVOS.values() if (pasta / arq).exists()}
     tabelas, erros, _ = carga_dados.processar(conteudos)
     if erros:
-        raise SystemExit("Os dados de exemplo têm erros. Rode: python -m scripts.gerar_exemplo")
-    return tabelas, parametros_servico.parametros_de_json((PASTA_PADRAO / "parametros.json").read_bytes())
-
-
-def _entradas_do_banco():
-    motor = criar_motor(obter_configuracoes().database_url)
-    with criar_fabrica_sessoes(motor)() as sessao:
-        return parametros_estoque.carregar_entradas(sessao)
+        raise SystemExit(f"Os CSVs da pasta têm {len(erros)} erro(s): envie-os em POST /api/dados para ver quais.")
+    return tabelas, parametros_servico.parametros_de_json((pasta / "parametros.json").read_bytes())
 
 
 def mostrar(sku: str, tabelas: dict, parametros) -> int:
@@ -139,11 +151,12 @@ def mostrar(sku: str, tabelas: dict, parametros) -> int:
 
 
 def principal(argv: list[str]) -> int:
+    pasta, argv = extrair_pasta(argv)
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 1:
         print(__doc__)
         return 2
-    tabelas, parametros = _entradas_do_exemplo() if "--exemplo" in argv else _entradas_do_banco()
+    tabelas, parametros = entradas_da_pasta(pasta)
     return mostrar(args[0], tabelas, parametros)
 
 

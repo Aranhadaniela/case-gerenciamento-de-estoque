@@ -11,7 +11,7 @@ from app.calculo.simulador import (comparar_cenarios, frase_neutra, nome_do_nive
                                    simular_cenario, validar_nivel)
 from app.esquemas.parametros import Parametros
 from app.servicos import compras as servico_compras
-from app.servicos.entradas import carregar_entradas
+from app.servicos.entradas import Escopo, carregar_entradas
 
 PREMISSAS = [
     "Demanda e atrasos seguem a distribuição normal.",
@@ -77,8 +77,8 @@ def simular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros,
     }
 
 
-def simular(sessao: Session, nivel_extra: float | None = None) -> dict:
-    return simular_de_tabelas(*carregar_entradas(sessao), nivel_extra=nivel_extra)
+def simular(sessao: Session, escopo: Escopo, nivel_extra: float | None = None) -> dict:
+    return simular_de_tabelas(*carregar_entradas(sessao, escopo), nivel_extra=nivel_extra)
 
 
 # ---------------------------------------------------------------- formato da API (dados, não textos)
@@ -130,6 +130,6 @@ def para_api(resultado: dict, parametros: Parametros, nivel_extra: float | None 
         "avisos": avisos, "premissas": premissas, "observacao": OBSERVACAO}
 
 
-def simular_para_api(sessao: Session, nivel_extra: float | None = None) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
+def simular_para_api(sessao: Session, escopo: Escopo, nivel_extra: float | None = None) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
     return para_api(simular_de_tabelas(tabelas, parametros, nivel_extra), parametros, nivel_extra)

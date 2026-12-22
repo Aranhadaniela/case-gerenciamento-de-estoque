@@ -10,7 +10,7 @@ from app.repositorios import acoes_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import rupturas as servico_rupturas
-from app.servicos.entradas import carregar_entradas
+from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.listagens import (OBSERVACAO_COMPRAS, cadastro_com_classe, juntar_cadastro,
                                     sugestoes_enriquecidas)
 
@@ -99,6 +99,6 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, acoes: dict | Non
     }
 
 
-def calcular(sessao: Session) -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
-    return calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao))
+def calcular(sessao: Session, escopo: Escopo) -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
+    return calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))

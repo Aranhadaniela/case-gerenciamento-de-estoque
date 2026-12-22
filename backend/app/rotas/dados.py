@@ -3,19 +3,22 @@ from sqlalchemy.orm import Session
 
 from app.config import obter_configuracoes
 from app.dados.leitor import ARQUIVOS
-from app.dependencias import obter_sessao
+from app.dependencias import obter_sessao, obter_visitante
 from app.erros_api import ArquivoGrande, ArquivosInvalidos
 from app.esquemas.base import ErroApi
 from app.esquemas.situacao import ArquivoComErros, UltimaCarga
 from app.repositorios import carga_repo
 from app.rotas.comum import ERRO_403
-from app.servicos import carga_dados
+from app.servicos import envio, espacos
+from app.servicos.espacos import Visitante
 
 roteador = APIRouter(tags=["dados"])
 
 RESPOSTAS = {
     **ERRO_403,
     413: {"model": ErroApi, "description": "arquivo_grande_demais"},
+    409: {"model": ErroApi, "description": "envio_em_andamento"},
+    503: {"model": ErroApi, "description": "limite_de_espacos"},
     422: {"model": ErroApi, "description": "arquivos_invalidos: detalhes = lista dos 5 arquivos "
                                            "(ArquivoComErros); o banco não é alterado. "
                                            "Ou entrada_invalida, se o formulário vier malformado"},
@@ -40,9 +43,10 @@ def enviar_dados(
     compras: UploadFile | None = File(None, description="compras.csv"),
     fornecedores: UploadFile | None = File(None, description="fornecedores.csv"),
     sessao: Session = Depends(obter_sessao),
+                 visitante: Visitante = Depends(obter_visitante),
 ):
-    """Recebe os 5 CSVs (todos de novo, a cada envio) e substitui os dados. Com qualquer erro, nada é gravado.
-    Os arquivos não são guardados. As decisões do estoque parado são mantidas."""
+    """Recebe os 5 CSVs (todos de novo, a cada envio) e passa a usá-los neste espaço. Com qualquer erro, nada muda.
+    Os arquivos não são guardados. Parâmetros e decisões já gravados continuam."""
     limite = obter_configuracoes().max_upload_mb
     enviados = {"skus": skus, "vendas": vendas, "estoque": estoque, "compras": compras, "fornecedores": fornecedores}
     conteudos = {}
@@ -50,10 +54,11 @@ def enviar_dados(
         lido = _ler(arquivo, nome, limite)
         if lido is not None:
             conteudos[ARQUIVOS[nome][0]] = lido
-    resultado = carga_dados.carregar(conteudos, sessao)
+    espacos.limpar_vencidos(sessao, visitante.cfg)
+    resultado = envio.enviar(sessao, visitante, conteudos)
     if not resultado.ok:
         raise ArquivosInvalidos([ArquivoComErros.model_validate(_sem_arquivo(a)).model_dump() for a in resultado.arquivos])
-    carga = carga_repo.obter_ultima_carga(sessao)
+    carga = carga_repo.obter_ultima_carga(sessao, visitante.conjunto_id)
     return {"carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes}
 
 

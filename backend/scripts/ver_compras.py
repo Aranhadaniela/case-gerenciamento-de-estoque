@@ -1,9 +1,9 @@
 """Compras sugeridas para 90 dias: totais e, com um código de SKU, a simulação dia a dia.
 
 Uso (dentro de backend/):
-    python -m scripts.ver_compras                 # totais, usando o banco principal
+    python -m scripts.ver_compras                 # totais, com dados_exemplo/
     python -m scripts.ver_compras CODIGO_DO_SKU   # simulação daquele item
-    adicione --exemplo para usar dados_exemplo/ (sem banco)
+    adicione --pasta CAMINHO para ler outra pasta (CSVs e parametros.json). Não usa banco.
 
 A simulação supõe que TODAS as sugestões serão compradas (mede a necessidade total);
 o orçamento é aplicado depois, escolhendo por prioridade.
@@ -15,7 +15,7 @@ import pandas as pd
 
 from app.calculo import constantes as k
 from app.servicos import compras
-from scripts.ver_sku import _data, _entradas_do_banco, _entradas_do_exemplo, _fmt, _nan
+from scripts.ver_sku import _data, _fmt, _nan, entradas_da_pasta, extrair_pasta
 from scripts.ver_totais import _reais
 
 
@@ -100,11 +100,12 @@ def mostrar_sku(sku, tabelas, parametros) -> int:
 
 
 def principal(argv: list[str]) -> int:
+    pasta, argv = extrair_pasta(argv)
     args = [a for a in argv if not a.startswith("--")]
     if len(args) > 1:
         print(__doc__)
         return 2
-    tabelas, parametros = _entradas_do_exemplo() if "--exemplo" in argv else _entradas_do_banco()
+    tabelas, parametros = entradas_da_pasta(pasta)
     return mostrar_sku(args[0], tabelas, parametros) if args else mostrar_totais(tabelas, parametros)
 
 

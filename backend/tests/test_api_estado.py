@@ -32,14 +32,17 @@ def sku_parados(cliente):
 
 
 # ---------------------------------------------------------------- estado vazio e 409
-def test_situacao_vazia_sempre_200(cliente):
+def test_sem_cookie_a_situacao_vem_vazia(cliente):
     r = cliente.get("/api/situacao")
     assert r.status_code == 200
-    assert r.json() == {"tem_dados": False, "tem_parametros": False,
-                        "data_referencia": None, "skus": 0, "ultima_carga": None}
+    s = r.json()
+    assert not s["tem_dados"] and not s["tem_parametros"] and s["skus"] == 0
+    assert s["data_referencia"] is None and s["ultima_carga"] is None
+    assert s["espaco"] == {"expira_em": None, "expirado": False}
 
 
-def test_parametros_vazios(cliente):
+def test_dados_proprios_comecam_sem_parametros(cliente):
+    assert cliente.post("/api/dados", files=arquivos_de_exemplo()).status_code == 200
     r = cliente.get("/api/parametros")
     assert r.status_code == 200 and r.json()["definidos"] is False and r.json()["orcamento_90_dias"] is None
 
@@ -71,6 +74,7 @@ def test_put_parametros_invalido_da_422_sem_gravar(cliente):
         assert r.status_code == 422 and r.json()["codigo"] == "entrada_invalida" and r.json()["detalhes"]
         assert "campo" in r.json()["detalhes"][0] and "motivo" in r.json()["detalhes"][0]
     assert cliente.get("/api/parametros").json()["definidos"] is False
+    assert cliente.get("/api/situacao").json()["espaco"]["expira_em"] is None  # nenhum espaço foi criado
 
 
 def test_put_parametros_troca_campanhas(cliente):
@@ -179,7 +183,7 @@ def test_arquivo_grande_demais_da_413(cliente, monkeypatch):
 def test_erro_interno_nao_vaza_detalhes(cliente, monkeypatch):
     from app.servicos import situacao
 
-    def quebrar(_):
+    def quebrar(*_):
         raise RuntimeError("senha-secreta do banco")
 
     monkeypatch.setattr(situacao, "obter", quebrar)

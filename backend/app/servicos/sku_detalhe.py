@@ -14,7 +14,7 @@ from app.dados.limpeza import data_de_referencia
 from app.esquemas.parametros import Parametros
 from app.repositorios import acoes_repo, dados_repo
 from app.servicos import compras as servico_compras
-from app.servicos.entradas import carregar_entradas, preparar
+from app.servicos.entradas import Escopo, carregar_entradas, preparar
 from app.servicos.excecoes import DadosNaoCarregados, SkuNaoEncontrado
 from app.servicos.listagens import (OBSERVACAO_COMPRAS, cadastro_com_classe, registro_da_sugestao,
                                     sugestoes_enriquecidas)
@@ -181,14 +181,14 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, sku: str, periodo
         "serie_diaria": _serie(sku, tabelas, campanhas, data_ref, periodo), "observacao": OBSERVACAO}
 
 
-def calcular(sessao: Session, sku: str, periodo: str = "90d") -> dict:
-    tabelas, parametros = carregar_entradas(sessao)
-    return calcular_de_tabelas(tabelas, parametros, sku, periodo, acoes_repo.listar_acoes(sessao))
+def calcular(sessao: Session, escopo: Escopo, sku: str, periodo: str = "90d") -> dict:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
+    return calcular_de_tabelas(tabelas, parametros, sku, periodo, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
 
 
-def listar_skus(sessao: Session) -> list[dict]:
+def listar_skus(sessao: Session, escopo: Escopo) -> list[dict]:
     """Lista curta para a busca do frontend. Só precisa dos dados (não dos parâmetros)."""
-    tabelas = dados_repo.ler_tabelas(sessao)
+    tabelas = dados_repo.ler_tabelas(sessao, escopo.conjunto_id)
     if tabelas["skus"].empty:
         raise DadosNaoCarregados()
     data_ref = data_de_referencia(tabelas["vendas"], tabelas["estoque"])

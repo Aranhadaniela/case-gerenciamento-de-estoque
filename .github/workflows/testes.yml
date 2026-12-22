@@ -1,0 +1,69 @@
+# CI: roda os testes do backend no GitHub, sozinha, para avisar quando algo quebra.
+name: Testes
+
+# Quando roda: a cada push, em qualquer branch, e também pelo botão "Run workflow" na aba Actions.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+# A CI só precisa ler o código. Ela não pode gravar nada no repositório.
+permissions:
+  contents: read
+
+# Se chegar um push novo na mesma branch, cancela a execução anterior, que já ficou velha.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # se travar, para depois de 15 minutos
+
+    # Os comandos "run" abaixo rodam dentro de backend/.
+    defaults:
+      run:
+        working-directory: backend
+
+    # Um PostgreSQL temporário, só para esta execução. Ele é apagado no final.
+    services:
+      postgres:
+        image: postgres:16 # mesma versão principal usada no desenvolvimento
+        env:
+          # Usuário e senha inventados: só existem neste banco temporário.
+          POSTGRES_USER: estoque_ci
+          POSTGRES_PASSWORD: senha-so-da-ci
+          POSTGRES_DB: estoque_teste
+        ports:
+          - 5432:5432
+        # Os passos só começam quando o banco responder que está pronto.
+        options: >-
+          --health-cmd "pg_isready -U estoque_ci -d estoque_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Não há .env na CI: o app lê as configurações daqui.
+    # Só o banco de testes é informado. O nome precisa terminar em _teste (o conftest.py confere).
+    # Não há chave de IA: os testes usam um modelo falso e bloqueiam o acesso à rede.
+    env:
+      DATABASE_URL_TESTE: postgresql+psycopg://estoque_ci:senha-so-da-ci@localhost:5432/estoque_teste
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip # guarda os downloads para a próxima execução ser mais rápida
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+
+      # Os CSVs de exemplo não estão no repositório: os próprios testes os geram.
+      - name: Rodar os testes
+        run: python -m pytest -q

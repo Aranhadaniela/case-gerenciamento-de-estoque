@@ -63,25 +63,32 @@ def _registro_da_carga(linhas_lidas: dict[str, int], gravadas: dict[str, int],
     return arquivos, ajustes
 
 
-def carregar(conteudos: dict[str, bytes], sessao: Session) -> ResultadoCarga:
-    """Substitui os dados do banco. Com erro nos arquivos, o banco nem é tocado.
-    Se a gravação falhar no meio, o rollback devolve tudo como estava (inclusive o registro
-    da última carga, que vai na mesma transação). As decisões do estoque parado não são tocadas."""
-    r = processar_detalhado(conteudos)
-    if r["erros"]:
-        return ResultadoCarga(ok=False, erros=r["erros"], alertas=[], linhas_gravadas={},
-                              arquivos=situacao_dos_arquivos(r["erros"], r["arquivos_lidos"]))
+def gravar(sessao: Session, conjunto_id: int, processado: dict) -> ResultadoCarga:
+    """Grava no conjunto (que precisa estar vazio) o resultado sem erros de `processar_detalhado`.
+    Não faz commit."""
+    gravadas = dados_repo.inserir_dados(sessao, conjunto_id, processado["tabelas"])
+    arquivos, ajustes = _registro_da_carga(processado["linhas_lidas"], gravadas, processado["alertas"])
+    carga_repo.gravar_ultima_carga(sessao, conjunto_id, arquivos, ajustes)
+    return ResultadoCarga(ok=True, erros=[], alertas=processado["alertas"], linhas_gravadas=gravadas,
+                          arquivos=situacao_dos_arquivos([], processado["arquivos_lidos"]))
+
+
+def recusada(processado: dict) -> ResultadoCarga:
+    return ResultadoCarga(ok=False, erros=processado["erros"], alertas=[], linhas_gravadas={},
+                          arquivos=situacao_dos_arquivos(processado["erros"], processado["arquivos_lidos"]))
+
+
+def carregar(conteudos: dict[str, bytes], sessao: Session, conjunto_id: int) -> ResultadoCarga:
+    """Substitui os dados de um conjunto e confirma a transação. Com erro nos arquivos, o banco nem é
+    tocado; se a gravação falhar no meio, o rollback devolve tudo como estava."""
+    processado = processar_detalhado(conteudos)
+    if processado["erros"]:
+        return recusada(processado)
     try:
-        gravadas = dados_repo.substituir_dados(sessao, r["tabelas"])
-        arquivos, ajustes = _registro_da_carga(r["linhas_lidas"], gravadas, r["alertas"])
-        carga_repo.gravar_ultima_carga(sessao, arquivos, ajustes)
+        dados_repo.apagar_dados(sessao, conjunto_id)
+        resultado = gravar(sessao, conjunto_id, processado)
         sessao.commit()
     except Exception:
         sessao.rollback()
         raise
-    return ResultadoCarga(ok=True, erros=[], alertas=r["alertas"], linhas_gravadas=gravadas,
-                          arquivos=situacao_dos_arquivos([], r["arquivos_lidos"]))
-
-
-def situacao_do_banco(sessao: Session) -> dict[str, int]:
-    return dados_repo.contar_linhas(sessao)
+    return resultado

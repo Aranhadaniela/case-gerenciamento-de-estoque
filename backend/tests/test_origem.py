@@ -22,12 +22,13 @@ def test_origin_estranho_recebe_403_em_post_put_e_delete(cliente):
         respostas = [cliente.post("/api/dados", files=arquivos_de_exemplo(), headers=ruim),
                      cliente.put("/api/parametros", json=parametros(), headers=ruim),
                      cliente.put("/api/estoque-parado/X", json={"status": "pendente"}, headers=ruim),
+                     cliente.delete("/api/espaco", headers=ruim),
                      cliente.delete("/api/parametros", headers=ruim)]
         for r in respostas:
             assert r.status_code == 403 and r.json()["codigo"] == "origem_nao_permitida"
     s = cliente.get("/api/situacao", headers={"Origin": "http://evil.exemplo"})
     assert s.status_code == 200  # GET não é bloqueado pelo Origin
-    assert not s.json()["tem_dados"] and not s.json()["tem_parametros"]  # nada foi gravado
+    assert s.json()["espaco"] == {"expira_em": None, "expirado": False}  # nada foi gravado
 
 
 def test_frontend_propria_api_e_sem_origin_passam(cliente):

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.calculo.parametros_estoque import calcular_parametros_por_sku
 from app.esquemas.parametros import Parametros
-from app.servicos.entradas import carregar_entradas, preparar
+from app.servicos.entradas import Escopo, carregar_entradas, preparar
 
 
 def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros
@@ -20,6 +20,6 @@ def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros
     return resultado, data_ref
 
 
-def calcular(sessao: Session) -> tuple[pd.DataFrame, pd.Timestamp]:
-    tabelas, parametros = carregar_entradas(sessao)
+def calcular(sessao: Session, escopo: Escopo) -> tuple[pd.DataFrame, pd.Timestamp]:
+    tabelas, parametros = carregar_entradas(sessao, escopo)
     return calcular_de_tabelas(tabelas, parametros)

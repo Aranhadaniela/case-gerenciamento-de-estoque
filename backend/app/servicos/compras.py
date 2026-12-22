@@ -7,7 +7,7 @@ from app.calculo.compras import planejar_compras
 from app.calculo.demanda import montar_grade
 from app.calculo.parametros_estoque import aplicar_niveis_de_servico, montar_base_por_sku
 from app.esquemas.parametros import Parametros
-from app.servicos.entradas import carregar_entradas, preparar
+from app.servicos.entradas import Escopo, carregar_entradas, preparar
 
 
 def preparar_compras(tabelas: dict[str, pd.DataFrame], parametros: Parametros) -> dict:
@@ -46,5 +46,5 @@ def calcular_de_tabelas(tabelas: dict[str, pd.DataFrame], parametros: Parametros
     return compras_do_cenario(preparar_compras(tabelas, parametros), parametros, trilha_skus=trilha_skus)
 
 
-def calcular(sessao: Session, trilha_skus=()) -> dict:
-    return calcular_de_tabelas(*carregar_entradas(sessao), trilha_skus=trilha_skus)
+def calcular(sessao: Session, escopo: Escopo, trilha_skus=()) -> dict:
+    return calcular_de_tabelas(*carregar_entradas(sessao, escopo), trilha_skus=trilha_skus)
