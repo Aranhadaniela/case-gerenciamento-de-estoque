@@ -1,0 +1,63 @@
+from fastapi import APIRouter, Depends, File, UploadFile
+from sqlalchemy.orm import Session
+
+from app.config import obter_configuracoes
+from app.dados.leitor import ARQUIVOS
+from app.dependencias import obter_sessao
+from app.erros_api import ArquivoGrande, ArquivosInvalidos
+from app.esquemas.base import ErroApi
+from app.esquemas.situacao import ArquivoComErros, UltimaCarga
+from app.repositorios import carga_repo
+from app.rotas.comum import ERRO_403
+from app.servicos import carga_dados
+
+roteador = APIRouter(tags=["dados"])
+
+RESPOSTAS = {
+    **ERRO_403,
+    413: {"model": ErroApi, "description": "arquivo_grande_demais"},
+    422: {"model": ErroApi, "description": "arquivos_invalidos: detalhes = lista dos 5 arquivos "
+                                           "(ArquivoComErros); o banco não é alterado. "
+                                           "Ou entrada_invalida, se o formulário vier malformado"},
+}
+
+
+def _ler(arquivo: UploadFile | None, nome: str, limite_mb: int) -> bytes | None:
+    if arquivo is None:
+        return None
+    limite = limite_mb * 1024 * 1024
+    conteudo = arquivo.file.read(limite + 1)
+    if len(conteudo) > limite:
+        raise ArquivoGrande(ARQUIVOS[nome][0], limite_mb)
+    return conteudo
+
+
+@roteador.post("/dados", summary="Enviar os 5 CSVs", response_model=UltimaCarga, responses=RESPOSTAS)
+def enviar_dados(
+    skus: UploadFile | None = File(None, description="skus.csv"),
+    vendas: UploadFile | None = File(None, description="vendas_diarias.csv"),
+    estoque: UploadFile | None = File(None, description="estoque_diario.csv"),
+    compras: UploadFile | None = File(None, description="compras.csv"),
+    fornecedores: UploadFile | None = File(None, description="fornecedores.csv"),
+    sessao: Session = Depends(obter_sessao),
+):
+    """Recebe os 5 CSVs (todos de novo, a cada envio) e substitui os dados. Com qualquer erro, nada é gravado.
+    Os arquivos não são guardados. As decisões do estoque parado são mantidas."""
+    limite = obter_configuracoes().max_upload_mb
+    enviados = {"skus": skus, "vendas": vendas, "estoque": estoque, "compras": compras, "fornecedores": fornecedores}
+    conteudos = {}
+    for nome, arquivo in enviados.items():
+        lido = _ler(arquivo, nome, limite)
+        if lido is not None:
+            conteudos[ARQUIVOS[nome][0]] = lido
+    resultado = carga_dados.carregar(conteudos, sessao)
+    if not resultado.ok:
+        raise ArquivosInvalidos([ArquivoComErros.model_validate(_sem_arquivo(a)).model_dump() for a in resultado.arquivos])
+    carga = carga_repo.obter_ultima_carga(sessao)
+    return {"carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes}
+
+
+def _sem_arquivo(a: dict) -> dict:
+    """Os erros dentro de cada arquivo não repetem o nome do arquivo."""
+    return a | {"erros": [{"linha": e.linha, "campo": e.campo, "motivo": e.motivo, "como_corrigir": e.como_corrigir}
+                          for e in a["erros"]]}

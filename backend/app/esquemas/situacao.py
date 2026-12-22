@@ -1,0 +1,46 @@
+"""Situação do sistema e carga de dados."""
+from datetime import date, datetime
+from typing import Literal
+
+from app.esquemas.base import Aviso, Esquema
+
+
+class ArquivoCarga(Esquema):
+    arquivo: str
+    linhas_lidas: int
+    linhas_gravadas: int
+
+
+class AjusteCarga(Esquema):
+    tipo: str
+    quantidade: int
+    explicacao: str
+
+
+class UltimaCarga(Esquema):
+    carregada_em: datetime
+    arquivos: list[ArquivoCarga]
+    ajustes: list[AjusteCarga]
+
+
+class Situacao(Esquema):
+    tem_dados: bool
+    tem_parametros: bool
+    data_referencia: date | None
+    skus: int
+    ultima_carga: UltimaCarga | None
+
+
+class ErroArquivo(Esquema):
+    linha: int | None  # conta o cabeçalho; None = erro do arquivo todo
+    campo: str | None
+    motivo: str
+    como_corrigir: str
+
+
+class ArquivoComErros(Esquema):
+    arquivo: str
+    situacao: Literal["ok", "com_erro", "nao_conferido"]
+    quantidade_erros: int
+    erros_omitidos: int  # erros que existem mas não vieram na lista (limite por arquivo)
+    erros: list[ErroArquivo]
