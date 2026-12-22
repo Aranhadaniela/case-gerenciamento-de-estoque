@@ -1,0 +1,10 @@
+# Dados reais (só a pasta da raiz; não ignora backend/app/dados/)
+/dados/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Arquivos compactados nunca vão para o repositório
+*.zip
