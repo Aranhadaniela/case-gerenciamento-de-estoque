@@ -300,6 +300,21 @@ def test_parametros_esperam_a_rodada_terminar_de_gravar(cliente, monkeypatch):
     assert status == [200]
 
 
+def test_post_devolve_a_rodada_que_ele_gerou(cliente, monkeypatch):
+    """Um segundo POST que chega antes da leitura da resposta não entra na frente."""
+    original = servico.ultima
+    segundo = []
+
+    def antes_de_ler(sessao, espaco_id):
+        monkeypatch.setattr(servico, "ultima", original)
+        segundo.append(cliente.post("/api/agente/rodadas", json=CONFIRMA))
+        return original(sessao, espaco_id)
+
+    monkeypatch.setattr(servico, "ultima", antes_de_ler)
+    rodar(cliente)
+    assert segundo[0].status_code == 409 and segundo[0].json()["codigo"] == "rodada_em_andamento"
+
+
 def test_rascunho_desatualizado(cliente):
     d = rodar(cliente)["rascunhos"][0]["id"]
     cliente.put("/api/parametros", json=parametros(orcamento_90_dias=260000))
