@@ -8,6 +8,7 @@ import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
 import Ruptura from '@/paginas/Ruptura.vue'
+import Simulador from '@/paginas/Simulador.vue'
 import VisaoGeral from '@/paginas/VisaoGeral.vue'
 import type { Situacao } from '@/tipos/api'
 
@@ -30,7 +31,7 @@ export const telas = [
   { ...decidir('/compras', 'Compras'), component: Compras },
   { ...decidir('/estoque-parado', 'Estoque parado'), component: EstoqueParado },
   { ...decidir('/ruptura', 'Ruptura'), component: Ruptura },
-  decidir('/simulador', 'Simulador'),
+  { ...decidir('/simulador', 'Simulador'), component: Simulador },
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
   { path: '/parametros', component: Parametros, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
 ]
