@@ -33,6 +33,8 @@ const partes = computed(() =>
   (Object.keys(PARTES) as Codigo[]).flatMap((codigo) => {
     const parte = props.capital.partes.find((p) => p.codigo === codigo)
     if (!parte) return []
+    // Sem item e sem valor, não há o que dizer. Com item valendo zero, a linha fica.
+    if (codigo === 'nao_avaliado' && parte.skus === 0 && parte.capital === 0) return []
     const valor: number | null = parte.capital
     const peso = valor !== null && temEstoque.value ? Math.max(valor / total.value!, 0) * 100 : 0
     const porcento =
@@ -82,15 +84,10 @@ const novos = computed(() => props.capital.itens_novos)
       <ul class="legenda" aria-label="Partes do estoque">
         <li v-for="parte in partes" :key="parte.codigo" :class="{ separado: parte.codigo === 'nao_avaliado' }">
           <span :class="['cor', parte.codigo]" aria-hidden="true" />
-          <span class="texto">
-            <span class="nome">{{ parte.nome }}</span>
-            <!-- Valor e porcentagem mudam de linha juntos, alinhados sob o nome. -->
-            <span class="numeros">
-              <span>{{ formatarReais(parte.valor) }}</span>
-              <span>{{ parte.porcento }}</span>
-            </span>
-            <span v-if="parte.codigo === 'nao_avaliado'" class="nota">Não conta como parado.</span>
-          </span>
+          <span class="nome">{{ parte.nome }}</span>
+          <span class="valor">{{ formatarReais(parte.valor) }}</span>
+          <span class="porcento">{{ parte.porcento }}</span>
+          <span v-if="parte.codigo === 'nao_avaliado'" class="nota">Não conta como parado.</span>
         </li>
       </ul>
 
@@ -158,29 +155,32 @@ h2 {
   background: #fff;
 }
 
+/* Uma grade só, para valores e porcentagens ficarem em colunas, alinhados à direita. */
 .legenda {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  justify-content: start;
+  column-gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 li {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  gap: 0.75rem;
   padding-block: 0.2rem;
 }
 
-.texto,
-.numeros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.75rem;
+.valor,
+.porcento {
+  text-align: right;
 }
 
-.texto {
-  min-width: 0;
+.nota {
+  grid-column: 2 / -1;
 }
 
 .separado {
@@ -190,12 +190,30 @@ li {
 }
 
 .cor {
-  flex: none;
   width: 0.875rem;
   height: 0.875rem;
 }
 
 .nome {
   font-weight: 500;
+}
+
+section {
+  container-type: inline-size;
+}
+
+/* Estreito: o nome numa linha e os números na de baixo, ainda em colunas. */
+@container (max-width: 30rem) {
+  .legenda {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .nome {
+    grid-column: 2 / -1;
+  }
+
+  .valor {
+    grid-column: 2;
+  }
 }
 </style>

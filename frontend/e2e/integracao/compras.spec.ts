@@ -40,14 +40,18 @@ async function conferirComApi(page: Page): Promise<ComprasSugeridas> {
     // Abre tudo, para conferir a contagem inteira e linhas em qualquer posição.
     const mais = painel.getByRole('button', { name: 'Mostrar mais' })
     while (await mais.isVisible()) await mais.click()
-    await expect(painel.locator('tbody tr')).toHaveCount(quantas)
+    const agrupada = id === 'fora_do_orcamento'
+    const itens = agrupada ? painel.getByRole('listitem') : painel.locator('tbody tr')
+    await expect(itens).toHaveCount(quantas)
     const doGrupo = c.sugestoes.filter((s) => s.grupo === id)
     expect(doGrupo).toHaveLength(quantas)
     conferidas += Math.min(quantas, 5)
     for (const s of doGrupo.slice(0, 5)) {
-      const linha = painel
-        .locator('tbody tr')
-        .filter({ hasText: s.sku })
+      // Agrupada, o código está no bloco do produto, não em cada compra.
+      const escopo = agrupada
+        ? painel.locator('.produto').filter({ hasText: s.sku }).getByRole('listitem')
+        : itens.filter({ hasText: s.sku })
+      const linha = escopo
         .filter({ hasText: data(s.data_limite) })
         .filter({ hasText: reais(s.valor) })
       await expect(linha.first()).toContainText(data(s.chegada_prevista))

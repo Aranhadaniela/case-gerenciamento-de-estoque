@@ -16,6 +16,9 @@ const props = defineProps<{
 const valor = defineModel<string>({ required: true })
 const emit = defineEmits<{ digitar: []; sair: [] }>()
 
+// Dinheiro se escreve com o símbolo na frente; as outras unidades, depois.
+const antes = computed(() => props.unidade === 'R$')
+
 const id = useId()
 const descricao = computed(() =>
   [props.unidade && `${id}-unidade`, props.ajuda && `${id}-ajuda`, props.erro && `${id}-erro`]
@@ -28,6 +31,7 @@ const descricao = computed(() =>
   <div class="campo">
     <label :for="id">{{ rotulo }}</label>
     <div class="linha">
+      <span v-if="unidade && antes" class="unidade" :id="`${id}-unidade`">{{ unidade }}</span>
       <input
         :id="id"
         v-model="valor"
@@ -41,7 +45,7 @@ const descricao = computed(() =>
         @input="emit('digitar')"
         @blur="emit('sair')"
       />
-      <span v-if="unidade" class="unidade" :id="`${id}-unidade`">{{ unidade }}</span>
+      <span v-if="unidade && !antes" class="unidade" :id="`${id}-unidade`">{{ unidade }}</span>
     </div>
     <p v-if="ajuda" :id="`${id}-ajuda`" class="ajuda">{{ ajuda }}</p>
     <p v-if="erro" :id="`${id}-erro`" class="erro"><strong>Erro:</strong> {{ erro }}</p>

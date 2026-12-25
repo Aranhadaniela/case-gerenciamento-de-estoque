@@ -70,7 +70,8 @@ button,
   cursor: pointer;
 }
 
-button.secundario {
+button.secundario,
+.botao.secundario {
   border-color: var(--cor-texto);
   background: transparent;
   color: var(--cor-texto);

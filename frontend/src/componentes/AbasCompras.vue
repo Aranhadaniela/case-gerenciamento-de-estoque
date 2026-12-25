@@ -2,9 +2,10 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 import { formatarReais } from '@/composables/formatos'
-import { doGrupo, GRUPOS } from '@/composables/textosDeCompras'
+import { doGrupo, GRUPOS, porProduto } from '@/composables/textosDeCompras'
 import { useAbaNoEndereco } from '@/composables/useAbaNoEndereco'
 import type { ComprasSugeridas } from '@/tipos/api'
+import ListaPorProduto from './ListaPorProduto.vue'
 import ListaSugestoes from './ListaSugestoes.vue'
 
 const props = defineProps<{ compras: ComprasSugeridas }>()
@@ -62,8 +63,16 @@ function aoTeclar(evento: KeyboardEvent) {
     tabindex="0"
   >
     <template v-if="ativa === g.id">
-      <p>{{ g.explicacao }} Valor total: {{ formatarReais(compras.totais.grupos[g.id].valor) }}.</p>
+      <p>
+        {{ compras.totais.grupos[g.id].sugestoes === 1 ? g.explicacaoDeUma : g.explicacao }}
+        Valor total: {{ formatarReais(compras.totais.grupos[g.id].valor) }}.
+      </p>
       <p v-if="!listas[g.id].length" class="cartao">{{ g.vazio }}</p>
+      <ListaPorProduto
+        v-else-if="g.id === 'fora_do_orcamento'"
+        v-model:limite="limites[g.id]"
+        :produtos="porProduto(listas[g.id])"
+      />
       <ListaSugestoes
         v-else
         v-model:limite="limites[g.id]"

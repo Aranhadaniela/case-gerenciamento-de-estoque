@@ -11,7 +11,7 @@ interface Linha {
   titulo: string
   valor?: string
   frase: string
-  botao?: { texto: string; destino: string }
+  botao?: { texto: string; destino: string; principal?: boolean }
 }
 
 function pedidos(): Linha {
@@ -30,7 +30,7 @@ function pedidos(): Linha {
     titulo,
     valor: formatarReais(valor),
     frase: `${quantos} ${chegada}`,
-    botao: { texto: 'Preparar pedidos', destino: '/preparar-pedidos' },
+    botao: { texto: 'Preparar pedidos', destino: '/preparar-pedidos', principal: true },
   }
 }
 
@@ -77,7 +77,11 @@ const linhas = computed(() => [pedidos(), parados(), faltas()])
           <p v-if="linha.valor" class="valor">{{ linha.valor }}</p>
           <p>{{ linha.frase }}</p>
         </div>
-        <RouterLink v-if="linha.botao" class="botao" :to="linha.botao.destino">
+        <RouterLink
+          v-if="linha.botao"
+          :class="['botao', { secundario: !linha.botao.principal }]"
+          :to="linha.botao.destino"
+        >
           {{ linha.botao.texto }}
         </RouterLink>
       </li>

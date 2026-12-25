@@ -28,7 +28,12 @@ async function conferirComApi(page: Page): Promise<VisaoGeral> {
     `Valores exatos: ${reais(v.estoque_parado.capital_parado)} parados de ${reais(v.capital_em_estoque.total)} em estoque.`,
   )
   const legenda = page.getByRole('list', { name: 'Partes do estoque' })
-  for (const parte of v.capital_em_estoque.partes) await expect(legenda).toContainText(reais(parte.capital))
+  // "Não avaliado" sem item e sem valor não aparece.
+  const some = (p: (typeof v.capital_em_estoque.partes)[number]) =>
+    p.codigo === 'nao_avaliado' && p.skus === 0 && p.capital === 0
+  const mostradas = v.capital_em_estoque.partes.filter((p) => !some(p))
+  await expect(legenda.getByRole('listitem')).toHaveCount(mostradas.length)
+  for (const parte of mostradas) await expect(legenda).toContainText(reais(parte.capital))
 
   const linha = (titulo: string) =>
     page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: titulo }) })

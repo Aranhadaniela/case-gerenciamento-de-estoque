@@ -514,3 +514,17 @@ test.describe('tela de 360px', () => {
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
 })
+
+test('"R$" vem antes do campo; as outras unidades, depois', async ({ page }) => {
+  await simularParametros(page, gravados())
+  await page.goto('/parametros')
+  const posicao = (nome: string) =>
+    campo(page, nome).evaluate((entrada) => ({
+      antes: entrada.previousElementSibling?.textContent ?? null,
+      depois: entrada.nextElementSibling?.textContent ?? null,
+    }))
+  await expect(campo(page, 'Orçamento de 90 dias')).toBeVisible()
+  expect(await posicao('Orçamento de 90 dias')).toEqual({ antes: 'R$', depois: null })
+  expect(await posicao('Custo de capital')).toEqual({ antes: null, depois: '% ao ano' })
+  await expect(campo(page, 'Orçamento de 90 dias')).toHaveAccessibleDescription('R$')
+})

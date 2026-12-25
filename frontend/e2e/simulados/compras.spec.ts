@@ -25,6 +25,10 @@ test.beforeEach(async ({ page }) => {
 
 const aba = (page: Page, nome: string) => page.getByRole('tab', { name: new RegExp(`^${nome} \\(`) })
 const painel = (page: Page) => page.getByRole('tabpanel')
+/** Na aba "Fora do orçamento": um bloco por produto, com as compras dele. */
+const produtos = (page: Page) => painel(page).locator('.produto')
+const comprasDe = (page: Page, i: number) => produtos(page).nth(i).getByRole('listitem')
+const nomes = (page: Page) => painel(page).getByRole('heading', { level: 2 })
 /** Linhas da aba aberta, sem o cabeçalho. */
 const linhas = (page: Page) => painel(page).locator('tbody tr')
 const botaoPlanilha = (page: Page) => page.getByRole('button', { name: 'Baixar planilha' })
@@ -79,44 +83,113 @@ test('topo, três abas com quantidade e valor da API, ordem de cada uma e uma s�
 
   await aba(page, 'Fora do orçamento').click()
   await expect(painel(page)).toContainText('Valor total: R$ 33.333,33.')
-  await expect(linhas(page)).toContainText(['Empate F', 'Empate G', 'Margem menor'])
+  await expect(nomes(page)).toHaveText(['Empate F', 'Empate G', 'Margem menor'])
   expect(consultas).toBe(1)
 })
 
-test('fora do orçamento: compras do mesmo produto juntas, pela maior margem e por data', async ({
-  page,
-}) => {
-  const fora = (sku: string, data_limite: string, margem_protegida: number) =>
-    sugestao({
-      sku,
-      data_limite,
-      margem_protegida,
-      grupo: 'fora_do_orcamento',
-      motivo_orcamento: 'nao_cabe_no_saldo',
-    })
-  await simularCompras(
-    page,
-    compras([
-      fora('B', '2026-09-01', 10),
-      fora('A', '2026-08-01', 500),
-      fora('C', '2026-07-15', 800),
-      fora('B', '2026-07-01', 900), // a maior margem de B puxa o produto inteiro
-      fora('A', '2026-07-01', 100),
-      fora('D', '2026-07-01', 800), // empate com C: decide o SKU
-    ]),
-  )
+const fora = (sku: string, data_limite: string, mudancas: Parameters<typeof sugestao>[0] = {}) =>
+  sugestao({
+    sku,
+    descricao: `Produto ${sku}`,
+    data_limite,
+    grupo: 'fora_do_orcamento',
+    motivo_orcamento: 'nao_cabe_no_saldo',
+    ...mudancas,
+  })
+
+async function abrirFora(page: Page, sugestoes: ReturnType<typeof sugestao>[]) {
+  await simularCompras(page, compras(sugestoes))
   await page.goto('/compras')
   await aba(page, 'Fora do orçamento').click()
-  await expect(linhas(page)).toContainText([
-    /01\/07\/2026.*/,
-    /01\/09\/2026/,
-    /C · .*15\/07\/2026/,
-    /D · /,
-    /A · .*01\/07\/2026/,
-    /A · .*01\/08\/2026/,
+}
+
+test('fora do orçamento: um bloco por produto, pela maior margem, compras por data', async ({
+  page,
+}) => {
+  await abrirFora(page, [
+    fora('B', '2026-09-01', { margem_protegida: 10, valor: 100 }),
+    fora('A', '2026-08-01', { margem_protegida: 500 }),
+    fora('C', '2026-07-15', { margem_protegida: 800 }),
+    // A maior margem de B puxa o produto inteiro.
+    fora('B', '2026-07-01', { margem_protegida: 900, valor: 200 }),
+    fora('A', '2026-07-01', { margem_protegida: 100 }),
+    fora('D', '2026-07-01', { margem_protegida: 800 }), // empate com C: decide o SKU
   ])
-  await expect(linhas(page).locator('.codigo')).toContainText(['B ·', 'B ·', 'C ·', 'D ·', 'A ·', 'A ·'])
+  await expect(nomes(page)).toHaveText(['Produto B', 'Produto C', 'Produto D', 'Produto A'])
+  await expect(comprasDe(page, 0)).toContainText([/01\/07\/2026/, /01\/09\/2026/])
+  await expect(comprasDe(page, 3)).toContainText([/01\/07\/2026/, /01\/08\/2026/])
+  // Código e fornecedor uma vez; nenhum valor somado.
+  await expect(produtos(page).nth(0).getByText('B · Fornecedor F01')).toHaveCount(1)
+  await expect(produtos(page).nth(0).getByRole('link')).toHaveCount(1)
+  await expect(produtos(page).nth(0)).not.toContainText(/R\$\s300,00/)
+  await expect(painel(page).getByRole('list', { name: 'Compras de Produto B' })).toBeVisible()
 })
+
+test('fora do orçamento: motivo curto em cada compra e a explicação uma vez', async ({ page }) => {
+  const motivos = [
+    ['nao_cabe_no_saldo', 'Não cabe no orçamento'],
+    ['depende_da_compra_anterior', 'Depende da compra anterior'],
+    ['depende_da_compra_anterior', 'Depende da compra anterior'],
+    ['margem_negativa_ou_zero', 'Margem negativa ou zero'],
+    ['motivo_novo', 'Motivo que esta tela ainda não conhece.'],
+  ] as const
+  await abrirFora(
+    page,
+    motivos.map(([codigo], i) =>
+      fora('A', `2026-07-0${i + 1}`, {
+        motivo_orcamento: codigo as never,
+        alertas: codigo === 'margem_negativa_ou_zero' ? [codigo, 'pouco_historico'] : [],
+      }),
+    ),
+  )
+  for (const [i, [, texto]] of motivos.entries()) {
+    await expect(comprasDe(page, 0).nth(i).locator('.motivo')).toHaveText(texto)
+  }
+  await expect(painel(page).getByText(/"Depende da compra anterior":/)).toHaveCount(1)
+  // O alerta igual ao motivo não repete; os outros continuam.
+  await expect(comprasDe(page, 0).nth(3).getByText('Margem negativa ou zero')).toHaveCount(1)
+  await expect(comprasDe(page, 0).nth(3)).toContainText('Pouco histórico de vendas.')
+})
+
+test('sem compra dependente, a explicação não aparece', async ({ page }) => {
+  await abrirFora(page, [fora('A', '2026-07-01')])
+  await expect(painel(page)).not.toContainText('Depende da compra anterior')
+})
+
+test('fora do orçamento: "Mostrar mais" traz 20 produtos, sem dividir nenhum', async ({ page }) => {
+  // 45 produtos com 3 compras cada.
+  const muitas = Array.from({ length: 135 }, (_, i) =>
+    fora(`S${String(Math.floor(i / 3)).padStart(2, '0')}`, `2026-07-0${(i % 3) + 1}`),
+  )
+  await abrirFora(page, muitas)
+  const mais = page.getByRole('button', { name: 'Mostrar mais' })
+  const itens = painel(page).getByRole('listitem')
+  await expect(produtos(page)).toHaveCount(20)
+  await expect(itens).toHaveCount(60)
+  await mais.click()
+  await expect(produtos(page)).toHaveCount(40)
+  await expect(nomes(page).nth(20)).toBeFocused()
+  await expect(page).toHaveURL('/compras?aba=fora_do_orcamento&fora_do_orcamento=40')
+  await mais.click()
+  await expect(produtos(page)).toHaveCount(45)
+  await expect(itens).toHaveCount(135)
+  await expect(mais).toBeHidden()
+  await page.reload()
+  await expect(produtos(page)).toHaveCount(45)
+})
+
+for (const [grupo, nome, frase] of [
+  ['agora', 'Pedir agora', 'Cabe no orçamento e precisa ser pedida já no primeiro dia.'],
+  ['proximas', 'Próximas', 'Cabe no orçamento e pode ser pedida mais para a frente.'],
+  ['fora_do_orcamento', 'Fora do orçamento', 'Não entrou no orçamento. O motivo aparece nela.'],
+] as const) {
+  test(`uma sugestão só em "${nome}": singular`, async ({ page }) => {
+    await simularCompras(page, compras([sugestao({ grupo })]))
+    await page.goto('/compras')
+    await aba(page, nome).click()
+    await expect(painel(page)).toContainText(frase)
+  })
+}
 
 test('a linha mostra produto com link, datas, quantidade em unidade ou caixa e valor', async ({
   page,
@@ -184,33 +257,6 @@ test('cada alerta em texto, e um código desconhecido não quebra', async ({ pag
   )
   await expect(linhas(page).nth(2)).toContainText('aviso que esta tela ainda não conhece')
   await expect(linhas(page).nth(3)).not.toContainText('09/09/2026')
-})
-
-test('cada motivo de ficar fora, inclusive um desconhecido', async ({ page }) => {
-  const motivos = [
-    ['nao_cabe_no_saldo', 'Não cabe no que sobrou do orçamento.'],
-    ['margem_negativa_ou_zero', 'Não dá lucro: o preço de venda não passa do custo.'],
-    ['depende_da_compra_anterior', 'Depende de uma compra anterior deste produto'],
-    ['motivo_novo', 'Motivo que esta tela ainda não conhece.'],
-  ] as const
-  await simularCompras(
-    page,
-    compras(
-      motivos.map(([codigo], i) =>
-        sugestao({
-          sku: `S${i}`,
-          grupo: 'fora_do_orcamento',
-          motivo_orcamento: codigo as never,
-          margem_protegida: 100 - i,
-        }),
-      ),
-    ),
-  )
-  await page.goto('/compras')
-  await aba(page, 'Fora do orçamento').click()
-  for (const [i, [, texto]] of motivos.entries()) {
-    await expect(linhas(page).nth(i)).toContainText(`Ficou fora: ${texto}`)
-  }
 })
 
 test('o mesmo SKU duas vezes vira duas linhas', async ({ page }) => {
@@ -584,11 +630,10 @@ test.describe('tela de 360px', () => {
     await page.goto('/compras')
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
     await aba(page, 'Fora do orçamento').click()
-    const celula = linhas(page).getByRole('cell').nth(1)
-    expect(
-      await celula.evaluate((e) => getComputedStyle(e, '::before').content),
-    ).toBe('"Pedir até"')
-    await expect(linhas(page)).toHaveCSS('display', 'block')
+    const campo = comprasDe(page, 0).locator('dl div').first()
+    await expect(campo).toContainText('Pedir até')
+    await expect(campo).toHaveCSS('display', 'flex') // um campo por linha
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
     await page.locator('summary').click()
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })

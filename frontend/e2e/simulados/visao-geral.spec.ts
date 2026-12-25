@@ -100,6 +100,52 @@ test('parte muito pequena continua visível, e não avaliado aparece separado', 
   await expect(page.locator('.trecho.nao_avaliado')).toHaveCSS('margin-left', '12px')
 })
 
+test('legenda: valores e porcentagens em colunas, à direita, também em 360px', async ({ page }) => {
+  await simularVisao(page)
+  await page.goto('/')
+  for (const largura of [1280, 360]) {
+    await page.setViewportSize({ width: largura, height: 800 })
+    for (const classe of ['.valor', '.porcento']) {
+      const direitas = await partes(page)
+        .locator(classe)
+        .evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().right)))
+      expect(new Set(direitas).size, `${classe} em ${largura}px`).toBe(1)
+    }
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
+  }
+})
+
+test('"Não avaliado" some sem itens e sem valor', async ({ page }) => {
+  await simularVisao(
+    page,
+    outraVisao((v) => Object.assign(v.capital_em_estoque.partes[4]!, { skus: 0, capital: 0 })),
+  )
+  await page.goto('/')
+  await expect(partes(page)).toHaveCount(4)
+  await expect(capital(page)).not.toContainText('Não avaliado')
+})
+
+test('só "Preparar pedidos" é o botão cheio', async ({ page }) => {
+  await simularVisao(page)
+  await page.goto('/')
+  const link = (nome: string) => page.getByRole('main').getByRole('link', { name: nome })
+  await expect(link('Preparar pedidos')).toHaveCSS('background-color', 'rgb(201, 18, 111)')
+  for (const nome of ['Ver itens', 'Ver faltas']) {
+    await expect(link(nome)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+})
+
+test('sem pedidos a fazer, os outros botões continuam com contorno', async ({ page }) => {
+  await simularVisao(
+    page,
+    outraVisao((v) => Object.assign(v.compras.agora, { sugestoes: 0, valor: 0 })),
+  )
+  await page.goto('/')
+  for (const nome of ['Ver itens', 'Ver faltas']) {
+    await expect(page.getByRole('link', { name: nome })).toHaveClass(/secundario/)
+  }
+})
+
 for (const [skus, texto] of [
   [1, '1 item novo, já contado nas partes acima: R$ 300,00.'],
   [3, '3 itens novos, já contados nas partes acima: R$ 300,00.'],

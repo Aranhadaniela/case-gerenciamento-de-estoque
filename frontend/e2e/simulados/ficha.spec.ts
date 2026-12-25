@@ -154,7 +154,7 @@ test('várias sugestões, com os textos de Compras', async ({ page }) => {
   await expect(itens.nth(0)).toContainText('156 un (13 caixas)')
   await expect(itens.nth(0)).toContainText(/Grupo\s*Pedir agora/)
   await expect(itens.nth(1)).toContainText(/Grupo\s*Fora do orçamento/)
-  await expect(itens.nth(1)).toContainText('Ficou fora: Não cabe no que sobrou do orçamento.')
+  await expect(itens.nth(1)).toContainText('Ficou fora: Não cabe no orçamento')
   await expect(itens.nth(1)).toContainText('Chega depois que o estoque acaba, em 05/08/2026.')
   await expect(itens.nth(1)).toContainText('Pouco histórico de vendas.')
   await abrirConta(page)

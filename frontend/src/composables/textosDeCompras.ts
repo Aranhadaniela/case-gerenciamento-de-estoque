@@ -4,32 +4,41 @@ import { formatarData, formatarNumero, SEM_CALCULO } from './formatos'
 
 export type Grupo = Sugestao['grupo']
 
-export const GRUPOS: { id: Grupo; nome: string; explicacao: string; vazio: string }[] = [
+export const GRUPOS: {
+  id: Grupo
+  nome: string
+  explicacao: string
+  explicacaoDeUma: string
+  vazio: string
+}[] = [
   {
     id: 'agora',
     nome: 'Pedir agora',
     explicacao: 'Cabem no orçamento e precisam ser pedidas já no primeiro dia.',
+    explicacaoDeUma: 'Cabe no orçamento e precisa ser pedida já no primeiro dia.',
     vazio: 'Nenhuma compra para pedir agora.',
   },
   {
     id: 'proximas',
     nome: 'Próximas',
     explicacao: 'Cabem no orçamento e podem ser pedidas mais para a frente.',
+    explicacaoDeUma: 'Cabe no orçamento e pode ser pedida mais para a frente.',
     vazio: 'Nenhuma compra para os próximos dias.',
   },
   {
     id: 'fora_do_orcamento',
     nome: 'Fora do orçamento',
     explicacao: 'Não entraram no orçamento. O motivo aparece em cada uma.',
+    explicacaoDeUma: 'Não entrou no orçamento. O motivo aparece nela.',
     vazio: 'Nenhuma compra ficou fora do orçamento.',
   },
 ]
 
 type Motivo = NonNullable<Sugestao['motivo_orcamento']>
 const MOTIVOS: Record<Motivo, string> = {
-  nao_cabe_no_saldo: 'Não cabe no que sobrou do orçamento.',
-  margem_negativa_ou_zero: 'Não dá lucro: o preço de venda não passa do custo.',
-  depende_da_compra_anterior: 'Depende de uma compra anterior deste produto, que ficou fora.',
+  nao_cabe_no_saldo: 'Não cabe no orçamento',
+  margem_negativa_ou_zero: 'Margem negativa ou zero',
+  depende_da_compra_anterior: 'Depende da compra anterior',
 }
 
 export const textoDoMotivo = (codigo: string): string =>
@@ -95,4 +104,25 @@ export function doGrupo(sugestoes: Sugestao[], grupo: Grupo): Sugestao[] {
     const porMargem = ma === mb ? 0 : mb > ma ? 1 : -1
     return porMargem || comparar(a.sku, b.sku) || porData(a, b)
   })
+}
+
+export interface Produto {
+  sku: string
+  descricao: string
+  fornecedor: string
+  sugestoes: Sugestao[]
+}
+
+/** Junta as do mesmo SKU. A lista já vem de doGrupo, com elas vizinhas e na ordem da tela. */
+export function porProduto(lista: Sugestao[]): Produto[] {
+  const produtos: Produto[] = []
+  for (const s of lista) {
+    const ultimo = produtos.at(-1)
+    if (ultimo?.sku === s.sku) ultimo.sugestoes.push(s)
+    else {
+      const { sku, descricao, fornecedor } = s
+      produtos.push({ sku, descricao, fornecedor, sugestoes: [s] })
+    }
+  }
+  return produtos
 }

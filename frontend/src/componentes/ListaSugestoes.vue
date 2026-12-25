@@ -1,9 +1,9 @@
-<!-- As sugestões de um grupo, 50 por vez. Em espaço estreito, cada uma vira um bloco. -->
+<!-- As sugestões de um grupo que cabe no orçamento, 50 por vez. Em espaço estreito, cada uma vira um bloco. -->
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { formatarData, formatarReais } from '@/composables/formatos'
-import { textoDaQuantidade, textoDoAlerta, textoDoMotivo } from '@/composables/textosDeCompras'
+import { textoDaQuantidade, textoDoAlerta } from '@/composables/textosDeCompras'
 import type { Sugestao } from '@/tipos/api'
 
 const POR_VEZ = 50
@@ -49,9 +49,6 @@ async function mostrarMais() {
               {{ s.descricao }}
             </RouterLink>
             <span class="codigo">{{ s.sku }} · Fornecedor {{ s.fornecedor }}</span>
-            <span v-if="s.motivo_orcamento" class="motivo">
-              Ficou fora: {{ textoDoMotivo(s.motivo_orcamento) }}
-            </span>
             <span v-for="alerta in s.alertas" :key="alerta" class="alerta">
               {{ textoDoAlerta(alerta, s.data_estoque_acaba) }}
             </span>
@@ -108,8 +105,7 @@ td {
   font-weight: 600;
 }
 
-.alerta,
-.motivo {
+.alerta {
   margin-top: 0.2rem;
   color: var(--cor-aviso-texto);
 }
