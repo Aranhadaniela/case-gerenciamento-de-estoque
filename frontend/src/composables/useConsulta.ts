@@ -20,20 +20,23 @@ export function useConsulta<T>(
   const carregando = ref(false)
   const roteador = useRouter()
   const { atualizar } = useSituacao()
-  // Quem sai da tela cancela o pedido: a resposta atrasada não mexe em mais nada.
-  const saida = new AbortController()
-  onUnmounted(() => saida.abort())
+  // Um pedido novo, ou sair da tela, cancela o anterior: resposta atrasada não mexe em nada.
+  let pedido: AbortController | null = null
+  onUnmounted(() => pedido?.abort())
 
   async function carregar() {
-    if (carregando.value) return
+    pedido?.abort()
+    const este = (pedido = new AbortController())
     carregando.value = true
+    // Com a tela já preenchida, o erro antigo sai; sem ela, fica até chegar a resposta.
+    if (dados.value) erro.value = null
     try {
-      const resposta = await buscar(saida.signal)
-      if (saida.signal.aborted) return
+      const resposta = await buscar(este.signal)
+      if (este.signal.aborted) return
       dados.value = resposta
       erro.value = null
     } catch (falha) {
-      if (saida.signal.aborted) return
+      if (este.signal.aborted) return
       const e = comoErroApi(falha)
       const destino = DESTINOS[e.codigo]
       if (!destino) {
@@ -41,9 +44,9 @@ export function useConsulta<T>(
         return
       }
       await atualizar()
-      if (!saida.signal.aborted) await roteador.replace(destino)
+      if (!este.signal.aborted) await roteador.replace(destino)
     } finally {
-      carregando.value = false
+      if (pedido === este) carregando.value = false
     }
   }
 
@@ -56,5 +59,5 @@ export function useConsulta<T>(
     pagina.value?.querySelector<HTMLElement>(dados.value ? 'h1' : '.aviso button, .aviso a')?.focus()
   }
 
-  return { dados, erro, carregando, tentarDeNovo }
+  return { dados, erro, carregando, carregar, tentarDeNovo }
 }

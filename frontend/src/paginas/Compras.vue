@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, useTemplateRef } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { buscarCompras } from '@/api/compras'
 import AbasCompras from '@/componentes/AbasCompras.vue'
 import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
@@ -8,6 +9,7 @@ import { textoSemAvaliacao } from '@/composables/textosDeCompras'
 import { useBaixarPlanilha } from '@/composables/useBaixarPlanilha'
 import { useConsulta } from '@/composables/useConsulta'
 
+const rota = useRoute()
 const pagina = useTemplateRef('pagina')
 const botao = useTemplateRef('botao')
 const { dados, erro, carregando, tentarDeNovo } = useConsulta(buscarCompras, pagina)
@@ -55,7 +57,12 @@ async function aoBaixar() {
         </summary>
         <ul>
           <li v-for="p in dados.nao_avaliados" :key="p.sku">
-            <strong>{{ p.descricao }}</strong> ({{ p.sku }}): {{ textoSemAvaliacao(p.motivos) }}
+            <strong>
+              <RouterLink :to="{ name: 'ficha', params: { sku: p.sku }, query: rota.query }">
+                {{ p.descricao }}
+              </RouterLink>
+            </strong>
+            ({{ p.sku }}): {{ textoSemAvaliacao(p.motivos) }}
           </li>
         </ul>
       </details>

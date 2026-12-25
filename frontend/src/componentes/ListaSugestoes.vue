@@ -1,6 +1,7 @@
 <!-- As sugestões de um grupo, 50 por vez. Em espaço estreito, cada uma vira um bloco. -->
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { formatarData, formatarReais } from '@/composables/formatos'
 import { textoDaQuantidade, textoDoAlerta, textoDoMotivo } from '@/composables/textosDeCompras'
 import type { Sugestao } from '@/tipos/api'
@@ -11,6 +12,7 @@ const props = defineProps<{ sugestoes: Sugestao[]; rotulo: string }>()
 // Quem usa guarda quantas estão à mostra: trocar de aba não esquece.
 const limite = defineModel<number>('limite', { required: true })
 
+const rota = useRoute()
 const visiveis = computed(() => props.sugestoes.slice(0, limite.value))
 const corpo = useTemplateRef('corpo')
 
@@ -39,7 +41,13 @@ async function mostrarMais() {
         <!-- O mesmo SKU pode se repetir: a posição entra na chave. -->
         <tr v-for="(s, i) in visiveis" :key="`${s.sku}|${s.data_limite}|${i}`" role="row" tabindex="-1">
           <td role="cell" class="produto">
-            <span class="descricao">{{ s.descricao }}</span>
+            <!-- A consulta (aba e linhas) vai junto, para a ficha saber para onde voltar. -->
+            <RouterLink
+              class="descricao"
+              :to="{ name: 'ficha', params: { sku: s.sku }, query: rota.query }"
+            >
+              {{ s.descricao }}
+            </RouterLink>
             <span class="codigo">{{ s.sku }} · Fornecedor {{ s.fornecedor }}</span>
             <span v-if="s.motivo_orcamento" class="motivo">
               Ficou fora: {{ textoDoMotivo(s.motivo_orcamento) }}
@@ -91,7 +99,8 @@ td {
   overflow-wrap: anywhere;
 }
 
-.produto span {
+.produto span,
+.produto a {
   display: block;
 }
 

@@ -38,7 +38,10 @@ onUnmounted(pararDeFocar)
         <AvisoErro v-if="erro" :mensagem="erro.message" :ocupado="carregando" @tentar="atualizar" />
         <p v-else role="status">Carregando...</p>
       </template>
-      <RouterView v-else />
+      <!-- A chave remonta a tela quando o endereço muda (de um SKU para outro). -->
+      <RouterView v-else v-slot="{ Component }">
+        <component :is="Component" :key="rota.path" />
+      </RouterView>
     </main>
   </div>
 </template>

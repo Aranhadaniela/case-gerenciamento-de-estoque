@@ -10,6 +10,8 @@ export type ParametrosResposta = Esquemas['ParametrosResposta']
 export type VisaoGeral = Esquemas['VisaoGeral']
 export type ComprasSugeridas = Esquemas['ComprasSugeridas']
 export type Sugestao = Esquemas['Sugestao']
+export type DetalheSku = Esquemas['DetalheSku']
+export type DiaSerie = Esquemas['DiaSerie']
 export type NaoAvaliadoCompra = Esquemas['NaoAvaliadoCompra']
 
 // Escritos à mão: o /openapi.json não traz os formatos de `detalhes` dos erros.

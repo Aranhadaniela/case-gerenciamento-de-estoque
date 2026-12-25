@@ -116,3 +116,21 @@ button:disabled {
 ul.aviso {
   padding-left: 2rem;
 }
+
+/* Lista de "nome: valor", em colunas que se ajustam à largura. */
+.dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.dados dt {
+  font-size: 0.8125rem;
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

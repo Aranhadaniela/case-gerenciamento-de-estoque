@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vu
 import { useSituacao } from '@/composables/useSituacao'
 import Arquivos from '@/paginas/Arquivos.vue'
 import Compras from '@/paginas/Compras.vue'
+import FichaSku from '@/paginas/FichaSku.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
@@ -12,6 +13,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     titulo: string
     grupo?: 'Decidir' | 'Configurar' // grupo no menu; as de Decidir exigem dados e parâmetros
+    menu?: string // tela fora do menu: qual item fica marcado
   }
 }
 
@@ -36,6 +38,12 @@ const rotas = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     ...telas,
+    {
+      path: '/skus/:sku',
+      name: 'ficha',
+      component: FichaSku,
+      meta: { titulo: 'Ficha do produto', grupo: 'Decidir', menu: '/compras' },
+    },
     { path: '/:caminho(.*)*', component: NaoEncontrada, meta: { titulo: 'Página não encontrada' } },
   ],
 })

@@ -62,7 +62,16 @@ const grupos = (['Decidir', 'Configurar'] as const).map((nome) => ({
               >
                 {{ tela.meta.titulo }}
               </span>
-              <RouterLink v-else class="item" :to="tela.path" @click="aberto = false">{{ tela.meta.titulo }}</RouterLink>
+              <RouterLink
+                v-else
+                class="item"
+                :class="{ marcado: rota.meta.menu === tela.path }"
+                :aria-current="rota.meta.menu === tela.path ? 'true' : undefined"
+                :to="tela.path"
+                @click="aberto = false"
+              >
+                {{ tela.meta.titulo }}
+              </RouterLink>
             </li>
           </ul>
         </div>
@@ -137,7 +146,8 @@ a.item:hover {
   background: #333;
 }
 
-a.item.router-link-exact-active {
+a.item.router-link-exact-active,
+a.item.marcado {
   background: var(--cor-destaque);
   color: var(--cor-texto);
   font-weight: 600;

@@ -60,3 +60,10 @@ export function formatarParte(parte: number, todo: number): string {
   if (porcento > 99 && porcento < 100) return 'mais de 99%'
   return `${Math.round(porcento)}%`
 }
+
+/** Até duas casas. Um valor pequeno não vira "0". */
+export function formatarDecimal(valor: number | null): string {
+  if (valor === null) return SEM_CALCULO
+  if (valor > 0 && valor < 0.01) return 'menos de 0,01'
+  return valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+}

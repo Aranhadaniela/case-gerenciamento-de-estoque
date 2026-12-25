@@ -1,0 +1,575 @@
+import { resumoDaSerie, serieDoGrafico } from '../../src/composables/serieDoGrafico'
+import { compras, simularCompras, sugestao } from '../apoio/compras'
+import {
+  comDados,
+  erroApi,
+  expect,
+  gravados,
+  simularParametros,
+  simularSituacao,
+  test,
+  vazia,
+} from '../apoio/simular'
+import { dia, ficha, rotaDaFicha, simularFicha } from '../apoio/sku'
+import { irAte, sobraLateral } from '../apoio/tela'
+import type { Page } from '@playwright/test'
+import type { DetalheSku } from '../../src/tipos/api'
+
+test.beforeEach(async ({ page }) => {
+  await simularSituacao(page, { ...comDados, tem_parametros: true })
+})
+
+async function abrir(page: Page, mudar: (d: DetalheSku) => void = () => {}) {
+  await simularFicha(page, ficha(mudar))
+  await page.goto('/skus/SKU-001')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Produto fictício')
+}
+
+const situacao = (page: Page) => page.getByRole('region', { name: 'Situação do estoque' })
+const sugestoes = (page: Page) => page.getByRole('region', { name: 'Sugestões de compra' })
+const grafico = (page: Page) => page.getByRole('region', { name: 'Estoque por dia' })
+const conta = (page: Page) => page.locator('details')
+const abrirConta = (page: Page) => page.getByText('Ver como a conta foi feita').click()
+const botao = (page: Page, nome: string) => page.getByRole('button', { name: nome })
+
+test('produto normal: topo, situação, menu marcado e sem sugestão', async ({ page }) => {
+  await abrir(page)
+  const main = page.getByRole('main')
+  for (const texto of ['SKU-001', 'Marca X', 'Categoria Y', 'F01', 'Ativo']) {
+    await expect(main).toContainText(texto)
+  }
+  await expect(situacao(page)).toContainText(
+    '120 unidades em estoque, o bastante para cerca de 18 dias.',
+  )
+  await expect(situacao(page)).toContainText(/Ponto de pedido\s*91,12 un/)
+  await expect(situacao(page)).toContainText(/Unidades em pedidos abertos\s*36/)
+  await expect(situacao(page)).toContainText(/Capital em estoque\s*R\$\s1\.200,00/)
+  await expect(situacao(page)).toContainText(/Última venda\s*30\/06\/2026/)
+  await expect(situacao(page)).not.toContainText('parado')
+  await expect(sugestoes(page)).toContainText('Nenhuma sugestão de compra para este produto.')
+  await expect(page.getByRole('link', { name: 'Compras', exact: true })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect(page.getByRole('navigation')).not.toContainText('Ficha')
+})
+
+test('parado: motivo e decisão registrada, só para leitura', async ({ page }) => {
+  await abrir(page, (d) =>
+    Object.assign(d.situacao_estoque, {
+      situacao: 'parado',
+      motivo_parado: 'cobertura_acima_do_limite',
+      decisao: 'em_analise',
+      observacao_decisao: 'Avaliar promoção',
+    }),
+  )
+  await expect(situacao(page)).toContainText('O estoque dura mais que o limite de cobertura.')
+  await expect(situacao(page)).toContainText('Decisão: em análise')
+  await expect(situacao(page)).toContainText('Observação: Avaliar promoção')
+  await expect(situacao(page)).toContainText('A decisão é tomada na tela Estoque parado.')
+  await expect(situacao(page).locator('input, select, textarea, button')).toHaveCount(0)
+})
+
+test('descontinuado', async ({ page }) => {
+  await abrir(page, (d) => {
+    d.cadastro.status = 'descontinuado'
+    Object.assign(d.situacao_estoque, {
+      situacao: 'parado',
+      motivo_parado: 'descontinuado_com_estoque',
+      decisao: 'pendente',
+      ponto_pedido: null,
+    })
+    Object.assign(d.calculo.ponto_pedido, {
+      ponto_pedido: null,
+      sem_ponto_porque: 'descontinuado',
+    })
+  })
+  await expect(page.getByRole('main')).toContainText(/Status\s*Descontinuado/)
+  await expect(situacao(page)).toContainText('Foi descontinuado e ainda tem estoque.')
+  await expect(situacao(page)).toContainText(/Ponto de pedido\s*não foi possível calcular/)
+  await expect(sugestoes(page)).toContainText('Produto descontinuado não recebe sugestão.')
+  await abrirConta(page)
+  await expect(conta(page)).toContainText('Produto descontinuado: não tem ponto de pedido.')
+})
+
+test('sem estoque', async ({ page }) => {
+  await abrir(page, (d) =>
+    Object.assign(d.situacao_estoque, { estoque_atual: 0, capital: 0, situacao: 'sem_estoque' }),
+  )
+  await expect(situacao(page)).toContainText('Sem estoque.')
+  await expect(situacao(page)).toContainText(/Capital em estoque\s*R\$\s0,00/)
+})
+
+test('sem leitura e sem venda: null nunca vira zero', async ({ page }) => {
+  await abrir(page, (d) => {
+    Object.assign(d.situacao_estoque, {
+      estoque_atual: null,
+      capital: 0, // a API manda 0 quando não há leitura
+      cobertura_dias: null,
+      ponto_pedido: null,
+      posicao: null,
+      ultima_venda: null,
+    })
+  })
+  await expect(situacao(page)).toContainText('Estoque atual: não foi possível calcular.')
+  await expect(situacao(page)).toContainText(/Capital em estoque\s*não foi possível calcular/)
+  await expect(situacao(page)).toContainText(/Última venda\s*nenhuma venda registrada/)
+  await expect(situacao(page)).not.toContainText(/R\$\s0,00/)
+})
+
+test('várias sugestões, com os textos de Compras', async ({ page }) => {
+  await abrir(page, (d) => {
+    const base = {
+      ...sugestao(),
+      conta: {
+        posicao: 40,
+        ponto_pedido_do_dia: 91,
+        lead_time_dias: 10,
+        revisao_dias: 14,
+        demanda_lead_time: 66.5,
+        demanda_lead_time_mais_revisao: 159.6,
+        estoque_seguranca: 24.62,
+        quantidade_antes_do_arredondamento: 144.22,
+        lote: 12,
+        pedido_minimo: 1,
+        unidade_compra: 'cx 12 un',
+        quantidade_depois_do_arredondamento: 156,
+      },
+    }
+    d.sugestoes_compra = [
+      { ...base, quantidade_unidades: 156, caixas: 13 },
+      {
+        ...base,
+        data_limite: '2026-08-01',
+        grupo: 'fora_do_orcamento',
+        motivo_orcamento: 'nao_cabe_no_saldo',
+        alertas: ['chegada_apos_fim_do_estoque', 'pouco_historico'],
+        data_estoque_acaba: '2026-08-05',
+      },
+    ]
+  })
+  const itens = sugestoes(page).getByRole('listitem')
+  await expect(itens).toHaveCount(2)
+  await expect(itens.nth(0)).toContainText(/Pedir até\s*01\/07\/2026/)
+  await expect(itens.nth(0)).toContainText('156 un (13 caixas)')
+  await expect(itens.nth(0)).toContainText(/Grupo\s*Pedir agora/)
+  await expect(itens.nth(1)).toContainText(/Grupo\s*Fora do orçamento/)
+  await expect(itens.nth(1)).toContainText('Ficou fora: Não cabe no que sobrou do orçamento.')
+  await expect(itens.nth(1)).toContainText('Chega depois que o estoque acaba, em 05/08/2026.')
+  await expect(itens.nth(1)).toContainText('Pouco histórico de vendas.')
+  await abrirConta(page)
+  await expect(conta(page).getByRole('heading', { name: 'Quantidade sugerida' })).toBeVisible()
+  await expect(conta(page)).toContainText('Para pedir até 01/07/2026: 156 unidades.')
+  await expect(conta(page)).toContainText(/Necessidade antes de arredondar\s*144,22/)
+})
+
+test('a conta começa recolhida e traz os passos em ordem', async ({ page }) => {
+  await abrir(page)
+  await expect(conta(page).getByRole('heading').first()).toBeHidden()
+  await abrirConta(page)
+  await expect(conta(page).getByRole('heading')).toHaveText([
+    'Classe ABC',
+    'Demanda por dia',
+    'Prazo de entrega',
+    'Estoque de segurança',
+    'Ponto de pedido',
+  ])
+  await expect(conta(page)).toContainText(
+    'Estoque de segurança: a reserva para atrasos e dias de venda acima do normal.',
+  )
+  await expect(conta(page)).toContainText('Venda média por dia: 6,65.')
+  await expect(conta(page)).toContainText('Prazo médio, em dias: 10.')
+  await expect(conta(page)).toContainText('Reserva, em unidades: 24,62.')
+  await expect(conta(page)).toContainText('Ponto de pedido, em unidades: 91,12.')
+  await expect(conta(page)).toContainText(/Nível de serviço \(chance de não faltar\)\s*98%/)
+  await expect(conta(page)).not.toContainText(/Pouco histórico|vindo do fornecedor|Falta de dados/)
+})
+
+test('pouco histórico e prazo do fornecedor', async ({ page }) => {
+  await abrir(page, (d) => {
+    d.calculo.demanda.pouco_historico = true
+    Object.assign(d.calculo.lead_time, {
+      fonte: 'fornecedor',
+      pedidos_sku: 2,
+      lead_times_do_sku_dias: null,
+    })
+  })
+  await abrirConta(page)
+  await expect(conta(page)).toContainText('Pouco histórico: menos de 30 dias normais.')
+  await expect(conta(page)).toContainText('Prazo vindo do fornecedor')
+})
+
+test('sem dados', async ({ page }) => {
+  await abrir(page, (d) => {
+    Object.assign(d.calculo.demanda, {
+      sem_dados_demanda: true,
+      demanda_diaria: null,
+      desvio_demanda: null,
+      unidades_nos_dias_validos: null,
+      dias_validos: 0,
+    })
+    Object.assign(d.calculo.lead_time, {
+      fonte: 'sem_dados',
+      lead_time: null,
+      desvio_lead_time: null,
+      lead_times_do_sku_dias: null,
+    })
+    d.calculo.estoque_seguranca.estoque_seguranca = null
+    Object.assign(d.calculo.ponto_pedido, { ponto_pedido: null, sem_ponto_porque: 'sem_dados' })
+  })
+  await abrirConta(page)
+  await expect(conta(page)).toContainText('não houve nenhum dia normal')
+  await expect(conta(page)).toContainText('não há pedidos recebidos')
+  await expect(conta(page)).toContainText('Falta de dados para o ponto de pedido.')
+  await expect(conta(page)).toContainText('Venda média por dia: não foi possível calcular.')
+  await expect(conta(page)).toContainText('Reserva, em unidades: não foi possível calcular.')
+})
+
+test.describe('gráfico', () => {
+  const comVaos = [
+    dia(0, { estoque: null }),
+    dia(1, { estoque: 5 }),
+    dia(2, { estoque: null }),
+    dia(3, { estoque: 0, ruptura: true }),
+    dia(4, { campanha: true }),
+  ]
+
+  test('null vira vão, nunca zero; faltas e campanhas marcadas', () => {
+    const s = serieDoGrafico(comVaos)
+    expect(s.estoque).toEqual([null, 5, null, 0, 100])
+    expect(s.isolados).toEqual([false, true, false, false, false])
+    expect(s.ruptura).toEqual([null, null, null, 1, null])
+    expect(s.campanha).toEqual([null, null, null, null, 1])
+  })
+
+  test('resumo em texto', () => {
+    expect(resumoDaSerie(comVaos)).toBe(
+      'Faltou estoque em 1 dos 5 dias. Houve campanha em 1 dia. Sem leitura de estoque em 2 dias.',
+    )
+    expect(resumoDaSerie([dia(0)])).toBe('Não faltou estoque no único dia mostrado.')
+    expect(resumoDaSerie([])).toBe('Não há dias para mostrar.')
+  })
+
+  test('desenha com legenda, ajusta a largura e só carrega na ficha', async ({ page }) => {
+    const pedidos: string[] = []
+    page.on('request', (p) => {
+      if (/echarts|zrender/i.test(p.url())) pedidos.push(p.url())
+    })
+    await simularCompras(page)
+    await page.goto('/compras')
+    await expect(page.getByRole('tablist')).toBeVisible()
+    expect(pedidos).toEqual([])
+
+    await abrir(page, (d) => (d.serie_diaria = comVaos))
+    const desenho = grafico(page).locator('canvas')
+    await expect(desenho).toBeVisible()
+    expect(pedidos.length).toBeGreaterThan(0)
+    await expect(grafico(page).getByRole('list', { name: 'Legenda do gráfico' })).toContainText(
+      'Faixa rosa embaixo: faltou estoque',
+    )
+    const antes = (await desenho.boundingBox())!.width
+    await page.setViewportSize({ width: 900, height: 700 })
+    await expect.poll(async () => (await desenho.boundingBox())!.width).toBeLessThan(antes)
+  })
+
+  test('troca o período sem apagar o resto, e guarda no endereço', async ({ page }) => {
+    const periodos: string[] = []
+    page.on('request', (p) => {
+      const url = new URL(p.url())
+      if (url.pathname.startsWith('/api/skus/')) periodos.push(url.searchParams.get('periodo')!)
+    })
+    await abrir(page)
+    await expect(grafico(page)).toContainText('Faltou estoque em 6 dos 90 dias.')
+    await botao(page, 'Todo o histórico').click()
+    await expect(page).toHaveURL('/skus/SKU-001?periodo=historico')
+    await expect(botao(page, 'Todo o histórico')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Calculando...')).toBeHidden()
+    await page.reload()
+    await expect(botao(page, 'Todo o histórico')).toHaveAttribute('aria-pressed', 'true')
+    expect(periodos).toEqual(['90d', 'historico', 'historico'])
+  })
+
+  test('erro ao trocar o período: a ficha continua, e dá para tentar de novo', async ({
+    page,
+  }) => {
+    let ligada = false
+    await page.route(rotaDaFicha('SKU-001'), (rota) => {
+      const historico = rota.request().url().includes('historico')
+      if (historico && !ligada) {
+        return rota.fulfill({ status: 500, json: erroApi('erro_interno') })
+      }
+      return rota.fulfill({
+        json: ficha((d) => (d.periodo_serie = historico ? 'historico' : '90d')),
+      })
+    })
+    await page.goto('/skus/SKU-001')
+    await botao(page, 'Todo o histórico').click()
+    await expect(grafico(page).getByRole('alert')).toContainText('Mensagem da API (erro_interno).')
+    await expect(situacao(page)).toBeVisible()
+    await expect(grafico(page).locator('canvas')).toBeVisible()
+    ligada = true
+    await botao(page, 'Tentar de novo').click()
+    await expect(grafico(page).getByRole('alert')).toBeHidden()
+  })
+
+  test('troca rápida de período: a resposta atrasada não vale', async ({ page }) => {
+    let liberar = () => {}
+    const espera = new Promise<void>((ok) => (liberar = ok))
+    await page.route(rotaDaFicha('SKU-001'), async (rota) => {
+      if (!rota.request().url().includes('historico')) return rota.fulfill({ json: ficha() })
+      await espera
+      await rota
+        .fulfill({
+          json: ficha((d) => {
+            d.periodo_serie = 'historico'
+            d.serie_diaria = [dia(0)]
+          }),
+        })
+        .catch(() => {})
+    })
+    await page.goto('/skus/SKU-001')
+    await botao(page, 'Todo o histórico').click()
+    await expect(page.getByText('Calculando...')).toBeVisible()
+    await expect(situacao(page)).toBeVisible()
+    await botao(page, 'Últimos 90 dias').click()
+    await expect(page.getByText('Calculando...')).toBeHidden()
+    liberar()
+    await page.waitForTimeout(300)
+    await expect(grafico(page)).toContainText('Faltou estoque em 6 dos 90 dias.')
+  })
+
+  test('série vazia', async ({ page }) => {
+    await abrir(page, (d) => (d.serie_diaria = []))
+    await expect(grafico(page)).toContainText('Não há dias para mostrar.')
+    await expect(grafico(page).locator('canvas')).toHaveCount(0)
+  })
+
+  test('se o gráfico não carrega, o resto funciona', async ({ page }) => {
+    await page.route(
+      (url) => url.pathname.includes('/src/graficos/echarts'),
+      (rota) => rota.abort(),
+    )
+    await abrir(page)
+    await expect(grafico(page)).toContainText('Não foi possível mostrar o gráfico.')
+    await expect(grafico(page)).toContainText('Faltou estoque em 6 dos 90 dias.')
+    await abrirConta(page)
+    await expect(conta(page)).toContainText('Venda média por dia: 6,65.')
+    await botao(page, 'Todo o histórico').click()
+    await expect(botao(page, 'Todo o histórico')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+test('SKU com caracteres especiais: link, endereço direto e API codificados', async ({ page }) => {
+  const sku = 'AB #1?%&+ç.2'
+  await simularCompras(page, compras([sugestao({ sku, descricao: 'Especial' })]))
+  await simularFicha(
+    page,
+    ficha((d) => Object.assign(d.cadastro, { sku, descricao: 'Especial' })),
+  )
+  await page.goto('/compras')
+  await page.getByRole('link', { name: 'Especial' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Especial')
+  await page.reload()
+  await expect(page.getByRole('main')).toContainText(sku)
+})
+
+test('não avaliado também é link', async ({ page }) => {
+  await simularCompras(
+    page,
+    compras([], (c) => {
+      c.nao_avaliados = [{ sku: 'SKU-001', descricao: 'Sem prazo', motivos: ['sem_lead_time'] }]
+    }),
+  )
+  await simularFicha(page)
+  await page.goto('/compras')
+  await page.getByText('1 produto não pôde ser avaliado').click()
+  await page.getByRole('link', { name: 'Sem prazo' }).click()
+  await expect(page).toHaveURL('/skus/SKU-001')
+})
+
+test('voltar mantém a aba e as linhas, pelo link, pelo navegador e após recarregar', async ({
+  page,
+}) => {
+  const muitas = Array.from({ length: 120 }, (_, i) =>
+    sugestao({ sku: 'SKU-001', grupo: 'proximas', valor: i }),
+  )
+  await simularCompras(page, compras(muitas))
+  await simularFicha(page)
+  await page.goto('/compras')
+  await page.getByRole('tab', { name: /^Próximas/ }).click()
+  await page.getByRole('button', { name: 'Mostrar mais' }).click()
+  const linhas = page.getByRole('tabpanel').locator('tbody tr')
+  const conferir = async () => {
+    await expect(page.getByRole('tab', { name: /^Próximas/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(linhas).toHaveCount(100)
+  }
+  await conferir()
+  await linhas.nth(70).getByRole('link').click()
+  await page.reload()
+  await botao(page, 'Todo o histórico').click()
+  await page.getByRole('link', { name: 'Voltar para Compras' }).click()
+  await expect(page).toHaveURL('/compras?aba=proximas&proximas=100')
+  await conferir()
+  await linhas.nth(0).getByRole('link').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Produto fictício')
+  await page.goBack()
+  await conferir()
+})
+
+test('menu "Compras" já em Compras: tela e endereço voltam juntos ao começo', async ({ page }) => {
+  await simularCompras(page, compras([sugestao({ grupo: 'proximas' })]))
+  await page.goto('/compras?aba=proximas')
+  const aba = (nome: RegExp) => page.getByRole('tab', { name: nome })
+  await expect(aba(/^Próximas/)).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('link', { name: 'Compras', exact: true }).click()
+  await expect(page).toHaveURL('/compras')
+  await expect(aba(/^Pedir agora/)).toHaveAttribute('aria-selected', 'true')
+})
+
+test('404: não encontramos, com botão para Compras', async ({ page }) => {
+  await simularCompras(page)
+  await page.route(rotaDaFicha('NADA'), (rota) =>
+    rota.fulfill({ status: 404, json: erroApi('sku_nao_encontrado') }),
+  )
+  await page.goto('/skus/NADA')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Não encontramos este produto')
+  await page.getByRole('link', { name: 'Ir para Compras' }).click()
+  await expect(page).toHaveURL('/compras')
+})
+
+test('código com barra: explica que o servidor não aceita', async ({ page }) => {
+  await page.route(rotaDaFicha('A/B'), (rota) =>
+    rota.fulfill({ status: 404, json: erroApi('nao_encontrado') }),
+  )
+  await page.goto('/skus/A%2FB')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Não é possível abrir este produto',
+  )
+})
+
+/** Muda de endereço sem recarregar, como o voltar/avançar do navegador. */
+const irSemRecarregar = (page: Page, caminho: string) =>
+  page.evaluate((c) => {
+    history.pushState(history.state, '', c)
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+  }, caminho)
+
+test('troca rápida de SKU: a resposta atrasada do anterior não aparece', async ({ page }) => {
+  let liberar = () => {}
+  const espera = new Promise<void>((ok) => (liberar = ok))
+  await page.route(rotaDaFicha('LENTO'), async (rota) => {
+    await espera
+    await rota
+      .fulfill({ json: ficha((d) => (d.cadastro.descricao = 'Produto lento')) })
+      .catch(() => {})
+  })
+  await simularFicha(page)
+  await page.goto('/skus/LENTO')
+  await expect(page.getByText('Calculando...')).toBeVisible()
+  await irSemRecarregar(page, '/skus/SKU-001')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Produto fictício')
+  liberar()
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Produto fictício')
+
+  // De uma ficha pronta para outra: nada da anterior fica.
+  await simularFicha(
+    page,
+    ficha((d) => Object.assign(d.cadastro, { sku: 'OUTRO', descricao: 'Outro produto' })),
+  )
+  await irSemRecarregar(page, '/skus/OUTRO')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Outro produto')
+  await expect(page.getByRole('main')).not.toContainText('SKU-001')
+})
+
+for (const [codigo, destino, resposta] of [
+  ['dados_nao_carregados', '/arquivos', vazia],
+  ['parametros_ausentes', '/parametros', comDados],
+] as const) {
+  test(`409 ${codigo}: leva para ${destino}`, async ({ page }) => {
+    await simularParametros(page)
+    await page.route(rotaDaFicha('SKU-001'), async (rota) => {
+      await simularSituacao(page, resposta)
+      await rota.fulfill({ status: 409, json: erroApi(codigo) })
+    })
+    await page.goto('/skus/SKU-001')
+    await expect(page).toHaveURL(destino)
+  })
+}
+
+test('409 parametros_fora_dos_limites: fica e oferece corrigir', async ({ page }) => {
+  await simularParametros(page, gravados())
+  await page.route(rotaDaFicha('SKU-001'), (rota) =>
+    rota.fulfill({ status: 409, json: erroApi('parametros_fora_dos_limites') }),
+  )
+  await page.goto('/skus/SKU-001')
+  await expect(page.getByRole('link', { name: 'Corrigir parâmetros' })).toBeVisible()
+  await expect(page).toHaveURL('/skus/SKU-001')
+})
+
+for (const { nome, status, mensagem } of [
+  { nome: '500', status: 500, mensagem: 'Mensagem da API (erro_interno).' },
+  { nome: 'API desligada', status: 0, mensagem: 'Não foi possível falar com o servidor.' },
+]) {
+  test(`${nome}: mensagem e "Tentar de novo"`, async ({ page }) => {
+    let ligada = false
+    await page.route(rotaDaFicha('SKU-001'), (rota) => {
+      if (ligada) return rota.fulfill({ json: ficha() })
+      return status ? rota.fulfill({ status, json: erroApi('erro_interno') }) : rota.abort()
+    })
+    await page.goto('/skus/SKU-001')
+    await expect(page.getByRole('alert')).toContainText(mensagem)
+    ligada = true
+    await botao(page, 'Tentar de novo').click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Produto fictício')
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  })
+}
+
+test('só com o teclado: voltar, período e conta', async ({ page }) => {
+  await abrir(page)
+  await irAte(page, page.getByRole('link', { name: 'Voltar para Compras' }))
+  await irAte(page, botao(page, 'Todo o histórico'))
+  await page.keyboard.press('Enter')
+  await expect(botao(page, 'Todo o histórico')).toHaveAttribute('aria-pressed', 'true')
+  await expect(botao(page, 'Todo o histórico')).toBeFocused()
+  await irAte(page, page.locator('summary'))
+  await page.keyboard.press('Enter')
+  await expect(conta(page).getByRole('heading', { name: 'Classe ABC' })).toBeVisible()
+})
+
+test.describe('tela de 360px', () => {
+  test.use({ viewport: { width: 360, height: 720 } })
+
+  test('não rola para o lado, com textos longos e a conta aberta', async ({ page }) => {
+    const sku = 'S'.repeat(64)
+    await simularFicha(
+      page,
+      ficha((d) => {
+        Object.assign(d.cadastro, {
+          sku,
+          descricao: 'D'.repeat(120),
+          marca: 'M'.repeat(200),
+          categoria: 'C'.repeat(200),
+        })
+        Object.assign(d.situacao_estoque, {
+          estoque_atual: 2147483647,
+          capital: 9_999_999_999.99,
+          situacao: 'parado',
+          motivo_parado: 'sem_venda_90_dias',
+          observacao_decisao: 'o'.repeat(500),
+          decisao: 'decidido',
+        })
+        d.calculo.lead_time.lead_times_do_sku_dias = Array(200).fill(365)
+      }),
+    )
+    await page.goto(`/skus/${sku}`)
+    await expect(grafico(page).locator('canvas')).toBeVisible()
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
+    await abrirConta(page)
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
+  })
+})

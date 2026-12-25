@@ -79,13 +79,20 @@ const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 /** As do grupo, na ordem da tela. Empate total mantém a ordem da API. */
 export function doGrupo(sugestoes: Sugestao[], grupo: Grupo): Sugestao[] {
   const lista = sugestoes.filter((s) => s.grupo === grupo)
-  if (grupo !== 'fora_do_orcamento') {
-    return lista.sort((a, b) => comparar(a.data_limite, b.data_limite) || comparar(a.sku, b.sku))
+  const porData = (a: Sugestao, b: Sugestao) =>
+    comparar(a.data_limite, b.data_limite) || comparar(a.sku, b.sku)
+  if (grupo !== 'fora_do_orcamento') return lista.sort(porData)
+
+  // Fora do orçamento: as compras do mesmo produto ficam juntas. O produto vale a maior margem
+  // protegida entre as suas; sem nenhuma margem calculada, vai para o fim.
+  const maior = new Map<string, number>()
+  for (const s of lista) {
+    const margem = (s.margem_protegida as number | null) ?? -Infinity
+    maior.set(s.sku, Math.max(maior.get(s.sku) ?? -Infinity, margem))
   }
-  // Sem margem calculada vai para o fim.
-  const margem = (s: Sugestao) => (s.margem_protegida as number | null) ?? -Infinity
   return lista.sort((a, b) => {
-    const diferenca = margem(a) === margem(b) ? 0 : margem(b) > margem(a) ? 1 : -1
-    return diferenca || comparar(a.sku, b.sku)
+    const [ma, mb] = [maior.get(a.sku)!, maior.get(b.sku)!]
+    const porMargem = ma === mb ? 0 : mb > ma ? 1 : -1
+    return porMargem || comparar(a.sku, b.sku) || porData(a, b)
   })
 }

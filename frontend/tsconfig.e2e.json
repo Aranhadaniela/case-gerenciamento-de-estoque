@@ -1,7 +1,7 @@
 // Testes de navegador: rodam no Node e têm trechos que rodam na página (DOM).
 {
   "extends": "@tsconfig/node26/tsconfig.json",
-  "include": ["e2e/**/*.ts", "src/tipos/*.ts"],
+  "include": ["e2e/**/*.ts", "src/tipos/*.ts", "src/composables/serieDoGrafico.ts"],
   "compilerOptions": {
     "module": "preserve",
     "moduleResolution": "bundler",

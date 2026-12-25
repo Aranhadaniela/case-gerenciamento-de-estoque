@@ -1,15 +1,15 @@
 <!-- Três abas. Setas, Home e End trocam de aba; Tab entra no conteúdo. -->
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { formatarReais } from '@/composables/formatos'
-import { doGrupo, GRUPOS, type Grupo } from '@/composables/textosDeCompras'
+import { doGrupo, GRUPOS } from '@/composables/textosDeCompras'
+import { useAbaNoEndereco } from '@/composables/useAbaNoEndereco'
 import type { ComprasSugeridas } from '@/tipos/api'
 import ListaSugestoes from './ListaSugestoes.vue'
 
 const props = defineProps<{ compras: ComprasSugeridas }>()
 
-const ativa = ref<Grupo>('agora')
-const limites = reactive<Record<Grupo, number>>({ agora: 50, proximas: 50, fora_do_orcamento: 50 })
+const { ativa, limites } = useAbaNoEndereco()
 // Uma resposta só: separar e ordenar não chama a API.
 const listas = computed(() => ({
   agora: doGrupo(props.compras.sugestoes, 'agora'),

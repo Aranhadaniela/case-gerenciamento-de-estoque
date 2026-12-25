@@ -83,7 +83,42 @@ test('topo, três abas com quantidade e valor da API, ordem de cada uma e uma s�
   expect(consultas).toBe(1)
 })
 
-test('a linha mostra produto, datas, quantidade em unidade ou caixa e valor, sem link', async ({
+test('fora do orçamento: compras do mesmo produto juntas, pela maior margem e por data', async ({
+  page,
+}) => {
+  const fora = (sku: string, data_limite: string, margem_protegida: number) =>
+    sugestao({
+      sku,
+      data_limite,
+      margem_protegida,
+      grupo: 'fora_do_orcamento',
+      motivo_orcamento: 'nao_cabe_no_saldo',
+    })
+  await simularCompras(
+    page,
+    compras([
+      fora('B', '2026-09-01', 10),
+      fora('A', '2026-08-01', 500),
+      fora('C', '2026-07-15', 800),
+      fora('B', '2026-07-01', 900), // a maior margem de B puxa o produto inteiro
+      fora('A', '2026-07-01', 100),
+      fora('D', '2026-07-01', 800), // empate com C: decide o SKU
+    ]),
+  )
+  await page.goto('/compras')
+  await aba(page, 'Fora do orçamento').click()
+  await expect(linhas(page)).toContainText([
+    /01\/07\/2026.*/,
+    /01\/09\/2026/,
+    /C · .*15\/07\/2026/,
+    /D · /,
+    /A · .*01\/07\/2026/,
+    /A · .*01\/08\/2026/,
+  ])
+  await expect(linhas(page).locator('.codigo')).toContainText(['B ·', 'B ·', 'C ·', 'D ·', 'A ·', 'A ·'])
+})
+
+test('a linha mostra produto com link, datas, quantidade em unidade ou caixa e valor', async ({
   page,
 }) => {
   await simularCompras(
@@ -112,7 +147,7 @@ test('a linha mostra produto, datas, quantidade em unidade ou caixa e valor, sem
   await expect(linhas(page).nth(1)).toContainText('12 un (1 caixa)')
   await expect(linhas(page).nth(2)).toContainText('7 un')
   await expect(linhas(page).nth(2)).not.toContainText('caixa')
-  await expect(painel(page).getByRole('link')).toHaveCount(0)
+  await expect(linhas(page).nth(0).getByRole('link')).toHaveAttribute('href', '/skus/A')
 })
 
 test('cada alerta em texto, e um código desconhecido não quebra', async ({ page }) => {
