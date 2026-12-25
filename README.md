@@ -311,7 +311,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 
 Códigos de erro mais comuns: `403 origem_nao_permitida`, `404 sku_nao_encontrado`,
 `409 dados_nao_carregados` ou `parametros_ausentes`, `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
-no envio de dados), `409 envio_em_andamento`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
+no envio de dados), `409 envio_em_andamento` ou `espaco_apagado`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
 `500 erro_interno`. Toda resposta de `/api` sai com `Cache-Control: no-store`. A lista completa de campos de cada resposta está em `/docs`.
 
 ---
@@ -355,7 +355,17 @@ O app **valida tudo antes de gravar** e só grava se não houver nenhum erro (tu
 - campo obrigatório vazio, número ou data inválidos (data só como `AAAA-MM-DD`), `status` ou unidade fora dos valores aceitos;
 - `custo_unitario` ou `preco_venda` menores ou iguais a zero;
 - SKU ou fornecedor que não está no cadastro; chave repetida; mesma data de venda ou estoque com valores diferentes;
-- `data_recebimento` antes de `data_pedido`.
+- `data_recebimento` antes de `data_pedido`;
+- coluna repetida no cabeçalho, bytes nulos ou caracteres de controle;
+- valor grande demais para o banco (quantidades até 2.147.483.647 unidades, já convertidas de caixa; dinheiro até
+  9.999.999.999,9999) ou `custo_unitario`/`preco_venda` abaixo de 0,0001;
+- data fora de 2000-01-01 a 2100-12-31, mais de 3660 dias entre a venda ou leitura mais antiga e a mais recente, ou mais de
+  2.000.000 de linhas de estoque (SKUs × dias) depois do preenchimento;
+- nenhuma leitura de estoque válida (zero ou mais);
+- `sku`, `fornecedor` e `po_id` com mais de 64 caracteres, outros textos com mais de 1000, ou arquivo com mais de 2.000.000 de linhas.
+
+Os parâmetros também têm teto: `limite_cobertura_dias` até 3650, `periodo_revisao_dias` até 365, até 50 campanhas, nome de
+campanha até 200 caracteres.
 
 As mensagens de erro **nunca repetem o valor do dado**, só dizem onde está o problema.
 

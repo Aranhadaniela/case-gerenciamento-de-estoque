@@ -9,13 +9,14 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agente.erros import RodadaEmAndamento
 from app.config import Configuracoes
 from app.repositorios import dados_repo, espaco_repo
 from app.servicos.entradas import NENHUM, Escopo
-from app.servicos.excecoes import EnvioEmAndamento
+from app.servicos.excecoes import EnvioEmAndamento, EspacoApagado
 
 log = logging.getLogger("estoque.espacos")
 
@@ -132,7 +133,12 @@ def trava(sessao: Session, espaco_id: int, tipo: str, ocupada: type[Exception]):
     """Marca "em andamento" confirmada no banco antes do bloco e solta no fim. Dentro dele, o que não
     foi confirmado é descartado."""
     dono = uuid.uuid4().hex
-    if not espaco_repo.tomar_trava(sessao, espaco_id, tipo, dono, VALIDADE_DAS_TRAVAS[tipo]):
+    try:
+        tomada = espaco_repo.tomar_trava(sessao, espaco_id, tipo, dono, VALIDADE_DAS_TRAVAS[tipo])
+    except IntegrityError:  # a chave estrangeira falhou: o espaço foi apagado agora há pouco
+        sessao.rollback()
+        raise EspacoApagado() from None
+    if not tomada:
         sessao.rollback()
         raise ocupada()
     sessao.commit()
@@ -150,11 +156,14 @@ def apagar_espaco(sessao: Session, visitante: Visitante) -> None:
     codigo_hash = visitante.codigo_hash()
     linha = espaco_repo.buscar_por_codigo(sessao, codigo_hash) if codigo_hash else None
     if linha is not None:
-        with trava(sessao, linha.id, "envio", EnvioEmAndamento), \
-                trava(sessao, linha.id, "agente", RodadaEmAndamento):
-            em_uso = espaco_repo.conjunto_em_uso(sessao, linha.id, para_mudar=True)
-            espaco_repo.apagar_espaco(sessao, linha.id)
-            if em_uso is not None and em_uso.conjunto_id is not None:
-                apagar_conjunto(sessao, em_uso.conjunto_id)
-            sessao.commit()
+        try:
+            with trava(sessao, linha.id, "envio", EnvioEmAndamento), \
+                    trava(sessao, linha.id, "agente", RodadaEmAndamento):
+                em_uso = espaco_repo.conjunto_em_uso(sessao, linha.id, para_mudar=True)
+                espaco_repo.apagar_espaco(sessao, linha.id)
+                if em_uso is not None and em_uso.conjunto_id is not None:
+                    apagar_conjunto(sessao, em_uso.conjunto_id)
+                sessao.commit()
+        except EspacoApagado:
+            pass  # outro pedido apagou primeiro: é o resultado que se queria
     visitante.esquecer()

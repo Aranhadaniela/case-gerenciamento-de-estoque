@@ -7,7 +7,6 @@ from app.dependencias import obter_sessao, obter_visitante
 from app.erros_api import ArquivoGrande, ArquivosInvalidos
 from app.esquemas.base import ErroApi
 from app.esquemas.situacao import ArquivoComErros, UltimaCarga
-from app.repositorios import carga_repo
 from app.rotas.comum import ERRO_403
 from app.servicos import envio, espacos
 from app.servicos.espacos import Visitante
@@ -58,8 +57,7 @@ def enviar_dados(
     resultado = envio.enviar(sessao, visitante, conteudos)
     if not resultado.ok:
         raise ArquivosInvalidos([ArquivoComErros.model_validate(_sem_arquivo(a)).model_dump() for a in resultado.arquivos])
-    carga = carga_repo.obter_ultima_carga(sessao, visitante.conjunto_id)
-    return {"carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes}
+    return resultado.registro
 
 
 def _sem_arquivo(a: dict) -> dict:

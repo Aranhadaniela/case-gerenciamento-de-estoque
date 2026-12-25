@@ -30,3 +30,8 @@ class LimiteDeEspacos(Exception):
 class EnvioEmAndamento(Exception):
     def __init__(self):
         super().__init__("Há um envio de dados em andamento neste espaço. Espere ele terminar.")
+
+
+class EspacoApagado(Exception):
+    def __init__(self):
+        super().__init__("Este espaço foi apagado enquanto o pedido era atendido. Tente de novo.")

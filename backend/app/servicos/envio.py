@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.banco import TRAVA_VAGAS, travar_transacao
 from app.esquemas.erros import ResultadoCarga
-from app.repositorios import espaco_repo
+from app.repositorios import carga_repo, espaco_repo
 from app.servicos import carga_dados, espacos
 from app.servicos.excecoes import EnvioEmAndamento, LimiteDeEspacos
 from app.servicos.espacos import Visitante
@@ -26,10 +26,11 @@ def _conferir_vaga(sessao: Session, visitante: Visitante) -> None:
 
 def _enviar(sessao: Session, visitante: Visitante, conteudos: dict[str, bytes], dono: str | None) -> ResultadoCarga:
     try:
+        _conferir_vaga(sessao, visitante)  # sem vaga, nem processa os arquivos
         processado = carga_dados.processar_detalhado(conteudos)
         if processado["erros"]:
             return carga_dados.recusada(processado)
-        _conferir_vaga(sessao, visitante)  # recusa cedo, antes de gravar milhares de linhas
+        _conferir_vaga(sessao, visitante)  # de novo: pode ter lotado enquanto processava; antes de gravar milhares de linhas
         if visitante.id is None:
             visitante.materializar(sessao)
         conjunto = espaco_repo.criar_conjunto(sessao, espacos.agora())
@@ -47,6 +48,9 @@ def _enviar(sessao: Session, visitante: Visitante, conteudos: dict[str, bytes], 
         espaco_repo.usar_conjunto(sessao, visitante.id, conjunto.id, espacos.agora())
         if anterior is not None:
             espacos.apagar_conjunto(sessao, anterior)
+        # lido antes do commit: depois dele, outro pedido já pode trocar ou apagar este conjunto
+        carga = carga_repo.obter_ultima_carga(sessao, conjunto.id)
+        resultado.registro = {"carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes}
         sessao.commit()
     except Exception:
         sessao.rollback()

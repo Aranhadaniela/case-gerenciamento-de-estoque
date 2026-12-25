@@ -19,8 +19,9 @@ def texto_sem_numeros(texto, campo: str, codigos) -> str:
     if len(texto) > TAMANHO_MAXIMO_TEXTO:
         raise ErroDeRegra(f"O texto em '{campo}' é longo demais. Resuma.")
     resto = texto
-    for codigo in sorted((str(c) for c in codigos if c), key=len, reverse=True):
-        resto = re.sub(rf"(?<!\w){re.escape(codigo)}(?!\w)", " ", resto)
+    alternativas = "|".join(re.escape(c) for c in sorted((str(c) for c in codigos if c), key=len, reverse=True))
+    if alternativas:
+        resto = re.sub(rf"(?<!\w)(?:{alternativas})(?!\w)", " ", resto)
     if any(c.isnumeric() for c in resto):
         raise ErroDeRegra(f"O texto em '{campo}' tem números. Reescreva sem quantidades, valores, datas, prazos "
                           "nem percentuais (os números aparecem ao lado, vindos do código). Só códigos de SKU e "

@@ -1,7 +1,8 @@
 """Planilha .xlsx do plano de compras. Usa os MESMOS objetos de resultado da API (totais idênticos).
 
 Cuidados: datas são datas de verdade (formato DD/MM/AAAA); dinheiro em R$; texto que começa com
-= + - @ é gravado como TEXTO (nunca vira fórmula)."""
+= + - @ | (mesmo depois de espaços), tabulação ou retorno
+de linha é gravado como TEXTO (nunca vira fórmula)."""
 import io
 from datetime import date, datetime
 
@@ -22,7 +23,7 @@ FORMATO_DATA = "DD/MM/YYYY"
 FORMATO_REAIS = '"R$" #,##0.00'
 FORMATO_NUMERO = "#,##0.00"
 FORMATO_INTEIRO = "#,##0"
-PERIGOSOS = ("=", "+", "-", "@")
+PERIGOSOS = ("=", "+", "-", "@", "|")
 LARGURA_MAXIMA = 60
 
 ROTULO_GRUPO = {"agora": "agora", "proximas": "próximas", "fora_do_orcamento": "fora do orçamento"}
@@ -42,7 +43,7 @@ ROTULO_NAO_AVALIADO = {"sem_demanda_conhecida": "Sem demanda conhecida", "demand
 def _escrever(ws, linha: int, coluna: int, valor, formato: str | None = None):
     valor = limpar(valor)
     celula = ws.cell(row=linha, column=coluna)
-    if isinstance(valor, str) and valor.startswith(PERIGOSOS):
+    if isinstance(valor, str) and (valor.lstrip().startswith(PERIGOSOS) or valor.startswith(("\t", "\r"))):
         celula.value = valor
         celula.data_type = "s"  # texto, nunca fórmula
     else:

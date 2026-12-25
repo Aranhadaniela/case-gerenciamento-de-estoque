@@ -1,6 +1,7 @@
 """Fixtures. Testes de banco só rodam no banco *_teste, nunca no principal."""
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.banco import criar_fabrica_sessoes, criar_motor
@@ -43,7 +44,17 @@ def motor_teste():
         pytest.exit("O nome do banco de testes deve terminar em _teste: abortando.", returncode=2)
     if cfg.database_url and make_url(cfg.database_url).database == nome:
         pytest.exit("Banco de testes é o mesmo do principal: abortando.", returncode=2)
-    return criar_motor(cfg.database_url_teste)
+    motor = criar_motor(cfg.database_url_teste)
+    # Uma execução por vez: duas no mesmo banco apagam as tabelas uma da outra.
+    # Motor à parte: a conexão da trava não conta no pool que os testes observam.
+    with criar_motor(cfg.database_url_teste).connect() as dona:
+        dona.execute(text("SELECT pg_advisory_lock(730999)"))
+        dona.commit()
+        try:
+            yield motor
+        finally:
+            dona.execute(text("SELECT pg_advisory_unlock(730999)"))
+            dona.commit()
 
 
 @pytest.fixture
