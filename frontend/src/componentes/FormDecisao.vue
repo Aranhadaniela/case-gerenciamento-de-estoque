@@ -21,7 +21,11 @@ const observacao = defineModel<string>('observacao', { required: true })
 
 const id = useId()
 const raiz = useTemplateRef('raiz')
-onMounted(() => raiz.value?.querySelector<HTMLElement>('input')?.focus())
+// Como num grupo de opções: o foco vai para a marcada, ou para a primeira.
+onMounted(() => {
+  const opcao = raiz.value?.querySelector<HTMLElement>('input:checked')
+  ;(opcao ?? raiz.value?.querySelector<HTMLElement>('input'))?.focus()
+})
 </script>
 
 <template>

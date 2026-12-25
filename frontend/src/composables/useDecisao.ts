@@ -2,6 +2,7 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { comoErroApi, type ErroApi } from '@/api/cliente'
 import { salvarDecisao } from '@/api/estoqueParado'
+import { DECISOES } from './textosDoEstoqueParado'
 import type { CampoInvalido, DecisaoSalva, ItemParado, StatusDecisao } from '@/tipos/api'
 
 export const MAX_OBSERVACAO = 2000
@@ -15,19 +16,30 @@ export function useDecisao() {
   const erro = shallowRef<ErroApi | null>(null)
   const faltaOpcao = ref(false)
 
+  // O que o formulário mostrou ao abrir: só diferença em relação a isso é texto não salvo.
+  const inicial = reactive({ status: '' as StatusDecisao | '', observacao: '' })
+  // O que foi salvo aqui, para reabrir certo se a lista não atualizar.
+  const gravadas = new Map<string, { status: StatusDecisao; observacao: string }>()
+
   const mudou = computed(
     () =>
       aberto.value !== null &&
-      (rascunho.status !== '' || rascunho.observacao !== aberto.value.observacao_decisao),
+      (rascunho.status !== inicial.status || rascunho.observacao !== inicial.observacao),
   )
   const longa = computed(() => tamanho(rascunho.observacao) > MAX_OBSERVACAO)
 
   function abrir(item: ItemParado) {
     aberto.value = item
-    // Nenhuma opção marcada: quem decide é a pessoa. A observação já gravada vem junto, senão
-    // salvar a apagaria.
-    rascunho.status = ''
-    rascunho.observacao = item.observacao_decisao
+    const { status, observacao } = gravadas.get(item.sku) ?? {
+      status: item.decisao,
+      observacao: item.observacao_decisao,
+    }
+    // "Pendente" sem observação é o estado de quem nunca mexeu: nada vem marcado.
+    const semDecisao = status === 'pendente' && !observacao
+    const conhecida = DECISOES.some((d) => d.id === status)
+    inicial.status = semDecisao || !conhecida ? '' : status
+    inicial.observacao = observacao
+    Object.assign(rascunho, inicial)
     erro.value = null
     faltaOpcao.value = false
   }
@@ -51,8 +63,7 @@ export function useDecisao() {
         status: rascunho.status,
         observacao: rascunho.observacao,
       })
-      // Se a lista não atualizar, reabrir o item ainda mostra o texto que foi gravado.
-      item.observacao_decisao = salva.observacao
+      gravadas.set(item.sku, salva)
       return salva
     } catch (falha) {
       erro.value = comoErroApi(falha)
@@ -62,7 +73,22 @@ export function useDecisao() {
     }
   }
 
-  return { aberto, rascunho, enviando, erro, faltaOpcao, mudou, longa, abrir, fechar, salvar }
+  /** A lista nova já traz o que foi salvo. */
+  const esquecerGravadas = () => gravadas.clear()
+
+  return {
+    aberto,
+    rascunho,
+    enviando,
+    erro,
+    faltaOpcao,
+    mudou,
+    longa,
+    abrir,
+    fechar,
+    salvar,
+    esquecerGravadas,
+  }
 }
 
 /** A falha ao salvar em uma frase. */

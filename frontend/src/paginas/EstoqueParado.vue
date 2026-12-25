@@ -58,6 +58,7 @@ function limparAviso() {
 
 // Um item que saiu da lista não pode ficar com um rascunho escondido.
 watch(dados, (novos) => {
+  decisao.esquecerGravadas()
   if (aberto.value && !novos?.itens.some((i) => i.sku === aberto.value?.sku)) decisao.fechar()
 })
 

@@ -53,11 +53,16 @@ test('topo, abas, ordem por capital e uma só consulta sem filtro', async ({ pag
   await expect(page.getByRole('tab')).toHaveText(['Para decidir (3)', 'Decididos (1)'])
   await expect(aba(page, 'Para decidir')).toHaveAttribute('aria-selected', 'true')
   await expect(nomes(page)).toHaveText(['Empate A', 'Empate B', 'Menor'])
-  await expect(itens(page).nth(1)).toContainText(/Decisão\s*Em análise/)
+  // Só "em análise" ganha etiqueta; pendente não diz nada.
+  await expect(itens(page).nth(1).locator('.etiqueta')).toHaveText('Em análise')
+  await expect(itens(page).locator('.etiqueta')).toHaveCount(1)
+  await expect(itens(page).nth(0)).not.toContainText(/Decisão|Pendente/)
   await expect(decidirEm(page, 'Empate A')).toBeVisible()
   await aba(page, 'Decididos').click()
   await expect(nomes(page)).toHaveText(['Feito'])
   await expect(itens(page)).toContainText('Observação: Liquidado')
+  await expect(itens(page).locator('.etiqueta')).toHaveCount(0)
+  await expect(itens(page)).not.toContainText('Decisão')
   await expect(botao(page, 'Alterar: Feito')).toBeVisible()
   expect(api.consultas).toEqual([''])
 })
@@ -123,6 +128,72 @@ test('decidir: dados, nada marcado, aviso de preço abaixo do custo', async ({ p
   await expect(form.getByRole('alert')).toContainText('Escolha uma opção.')
 })
 
+for (const { caso, mudancas, marcada, acao } of [
+  { caso: 'em análise', mudancas: { decisao: 'em_analise' }, marcada: 'Em análise', acao: 'Decidir' },
+  { caso: 'decidido', mudancas: { decisao: 'decidido' }, marcada: 'Decidido', acao: 'Alterar' },
+  {
+    caso: 'pendente com observação',
+    mudancas: { observacao_decisao: 'ver depois' },
+    marcada: 'Pendente',
+    acao: 'Decidir',
+  },
+  { caso: 'pendente sem observação', mudancas: {}, marcada: null, acao: 'Decidir' },
+] as const) {
+  test(`ao abrir, ${caso}: ${marcada ?? 'nada'} marcado; fechar sem mudar não pergunta`, async ({
+    page,
+  }) => {
+    await abrir(page, [item(mudancas), item({ sku: 'B', descricao: 'Beta', decisao: mudancas.decisao })])
+    if (acao === 'Alterar') await aba(page, 'Decididos').click()
+    await botao(page, `${acao}: Produto fictício`).click()
+    if (marcada) await expect(opcao(page, marcada)).toBeChecked()
+    else await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+    await botao(page, `${acao}: Beta`).click() // outro item, sem perguntar
+    await aba(page, acao === 'Alterar' ? 'Para decidir' : 'Decididos').click()
+    await expect(dialogo(page)).toHaveCount(0)
+    await expect(page.locator('form')).toHaveCount(0)
+  })
+}
+
+test('mudar só a observação: pergunta antes de sair e salva com a mesma situação', async ({
+  page,
+}) => {
+  const api = await abrir(page, [item({ decisao: 'em_analise', observacao_decisao: 'antes' })])
+  await decidirEm(page).click()
+  await observacao(page).fill('depois')
+  await aba(page, 'Decididos').click()
+  await botao(page, 'Continuar preenchendo').click()
+  await salvar(page).click()
+  await expect(confirmacao(page)).toHaveText('Decisão salva.')
+  expect(api.enviados[0]!.corpo).toEqual({ status: 'em_analise', observacao: 'depois' })
+})
+
+test('mudar só a situação pergunta; voltar ao que estava, não', async ({ page }) => {
+  await abrir(page, [item({ decisao: 'em_analise' })])
+  await decidirEm(page).click()
+  await opcao(page, 'Decidido').check()
+  await aba(page, 'Decididos').click()
+  await botao(page, 'Continuar preenchendo').click()
+  await opcao(page, 'Em análise').check()
+  await aba(page, 'Decididos').click()
+  await expect(dialogo(page)).toHaveCount(0)
+})
+
+test('sem atualizar a lista, reabrir mostra o que foi salvo', async ({ page }) => {
+  await simularParado(page)
+  let falhar = false
+  await page.route(ROTA_PARADO, (rota) => (falhar ? rota.abort() : rota.fallback()))
+  await page.goto('/estoque-parado')
+  await decidirEm(page).click()
+  await opcao(page, 'Em análise').check()
+  await observacao(page).fill('salvo agora')
+  falhar = true
+  await salvar(page).click()
+  await expect(page.locator('.desatualizada')).toBeVisible()
+  await decidirEm(page).click()
+  await expect(opcao(page, 'Em análise')).toBeChecked()
+  await expect(observacao(page)).toHaveValue('salvo agora')
+})
+
 test('null nunca vira zero; sem venda registrada', async ({ page }) => {
   await abrir(page, [
     item({
@@ -150,7 +221,7 @@ test('salvar em análise: fica na aba, foco no botão do item, consulta de novo'
   await opcao(page, 'Em análise').check()
   await salvar(page).click()
   await expect(confirmacao(page)).toHaveText('Decisão salva.')
-  await expect(itens(page)).toContainText(/Decisão\s*Em análise/)
+  await expect(itens(page).locator('.etiqueta')).toHaveText('Em análise')
   await expect(decidirEm(page)).toBeFocused()
   await expect(page.locator('form')).toHaveCount(0)
   expect(api.enviados).toEqual([{ sku: 'SKU-001', corpo: { status: 'em_analise', observacao: '' } }])
@@ -173,9 +244,10 @@ test('salvar decidido: diz para onde foi, foco na mensagem; HTML é só texto', 
   await expect(itens(page).locator('b, img')).toHaveCount(0)
   expect(await page.evaluate(() => (window as { invadiu?: number }).invadiu)).toBeUndefined()
 
-  // Ao alterar: nada marcado, e a observação gravada continua.
+  // Ao alterar: a situação e a observação gravadas vêm preenchidas.
   await botao(page, 'Alterar: Alfa').click()
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(opcao(page, 'Decidido')).toBeChecked()
+  await expect(opcao(page, 'Decidido')).toBeFocused()
   await expect(observacao(page)).toHaveValue(codigo)
   await opcao(page, 'Pendente').check()
   await salvar(page).click()
@@ -514,8 +586,28 @@ test('tudo pelo teclado', async ({ page }) => {
   expect(api.enviados[0]!.corpo).toEqual({ status: 'em_analise', observacao: 'pelo teclado' })
 })
 
+test('no computador, os quatro dados numa linha e o botão no canto de cima', async ({ page }) => {
+  await abrir(page)
+  const topos = await itens(page)
+    .locator('dl > div')
+    .evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)))
+  expect(topos).toHaveLength(4)
+  expect(new Set(topos).size).toBe(1)
+  const botaoY = (await decidirEm(page).boundingBox())!.y
+  expect(botaoY).toBeLessThan(topos[0]!)
+})
+
 test.describe('tela de 360px', () => {
   test.use({ viewport: { width: 360, height: 720 } })
+
+  test('"Decidir" fica no fim do bloco, depois do produto no teclado', async ({ page }) => {
+    await abrir(page, [item({ observacao_decisao: 'anotado' })])
+    const fim = (await itens(page).locator('.observacao').boundingBox())!
+    expect((await decidirEm(page).boundingBox())!.y).toBeGreaterThan(fim.y + fim.height - 1)
+    await itens(page).getByRole('link').focus()
+    await page.keyboard.press('Tab')
+    await expect(decidirEm(page)).toBeFocused()
+  })
 
   test('blocos sem rolar para o lado, com a decisão aberta', async ({ page }) => {
     await abrir(page, [

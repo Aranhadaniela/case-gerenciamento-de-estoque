@@ -7,6 +7,7 @@ import EstoqueParado from '@/paginas/EstoqueParado.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
+import Ruptura from '@/paginas/Ruptura.vue'
 import VisaoGeral from '@/paginas/VisaoGeral.vue'
 import type { Situacao } from '@/tipos/api'
 
@@ -28,7 +29,7 @@ export const telas = [
   decidir('/preparar-pedidos', 'Preparar pedidos'),
   { ...decidir('/compras', 'Compras'), component: Compras },
   { ...decidir('/estoque-parado', 'Estoque parado'), component: EstoqueParado },
-  decidir('/ruptura', 'Ruptura'),
+  { ...decidir('/ruptura', 'Ruptura'), component: Ruptura },
   decidir('/simulador', 'Simulador'),
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
   { path: '/parametros', component: Parametros, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
@@ -48,11 +49,24 @@ const rotas = createRouter({
   ],
 })
 
-/** A ficha se abre de mais de uma tela: `?de=` diz para qual voltar. */
+/**
+ * A ficha se abre de mais de uma tela: `?de=` diz para qual voltar, e o resto do endereço é o lugar
+ * onde a pessoa estava. O período da Ruptura viaja como `periodo_de_origem`, porque `periodo` é o do
+ * gráfico da ficha.
+ */
 export function origemDaFicha(consulta: RouteLocationNormalized['query']) {
-  return consulta.de === 'estoque-parado'
-    ? { caminho: '/estoque-parado', nome: 'Estoque parado' }
-    : { caminho: '/compras', nome: 'Compras' }
+  const { de, periodo: _grafico, periodo_de_origem, ...resto } = consulta
+  if (de === 'ruptura') {
+    return {
+      caminho: '/ruptura',
+      nome: 'Ruptura',
+      consulta: periodo_de_origem ? { ...resto, periodo: periodo_de_origem } : resto,
+    }
+  }
+  if (de === 'estoque-parado') {
+    return { caminho: '/estoque-parado', nome: 'Estoque parado', consulta: resto }
+  }
+  return { caminho: '/compras', nome: 'Compras', consulta: resto }
 }
 
 /** Para onde levar quem não pode ver a rota. null = pode ficar. */

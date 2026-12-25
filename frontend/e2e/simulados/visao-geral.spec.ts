@@ -9,6 +9,7 @@ import {
   vazia,
 } from '../apoio/simular'
 import { irAte, sobraLateral } from '../apoio/tela'
+import { simularRupturas } from '../apoio/ruptura'
 import { outraVisao, ROTA_VISAO, simularVisao, visaoGeral } from '../apoio/visao'
 import type { Page } from '@playwright/test'
 
@@ -349,6 +350,7 @@ test('sair antes da resposta: o pedido é cancelado e a outra tela não muda', a
 
 test('só com o teclado, com foco visível, até cada botão', async ({ page }) => {
   await simularVisao(page)
+  await simularRupturas(page)
   await page.goto('/')
   await expect(capital(page)).toBeVisible()
   for (const nome of ['Preparar pedidos', 'Ver itens', 'Ver faltas']) {

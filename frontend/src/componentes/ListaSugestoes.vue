@@ -25,7 +25,7 @@ async function mostrarMais() {
 </script>
 
 <template>
-  <div class="lista">
+  <div class="lista-tabela">
     <!-- Os papéis são repetidos porque o CSS em blocos tira o sentido de tabela em alguns leitores. -->
     <table role="table" :aria-label="rotulo">
       <thead role="rowgroup">
@@ -67,97 +67,3 @@ async function mostrarMais() {
     </button>
   </div>
 </template>
-
-<style scoped>
-.lista {
-  container-type: inline-size;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--cor-cartao);
-  font-size: 0.875rem;
-}
-
-th,
-td {
-  padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--cor-borda);
-  text-align: left;
-  vertical-align: top;
-}
-
-.numero {
-  text-align: right;
-}
-
-.produto {
-  overflow-wrap: anywhere;
-}
-
-.produto span,
-.produto a {
-  display: block;
-}
-
-.descricao {
-  font-weight: 600;
-}
-
-.alerta {
-  margin-top: 0.2rem;
-  color: var(--cor-aviso-texto);
-}
-
-.mais {
-  margin-top: 1rem;
-}
-
-@container (max-width: 40rem) {
-  /* Some da vista, mas continua para o leitor de tela. */
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  table,
-  tbody,
-  tr,
-  td {
-    display: block;
-  }
-
-  table {
-    background: none;
-  }
-
-  tr {
-    margin-bottom: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--cor-borda);
-    border-radius: 12px;
-    background: var(--cor-cartao);
-  }
-
-  td {
-    padding: 0.2rem 0;
-    border: 0;
-  }
-
-  td[data-rotulo] {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 0.75rem;
-  }
-
-  td[data-rotulo]::before {
-    content: attr(data-rotulo);
-    font-weight: 500;
-  }
-}
-</style>

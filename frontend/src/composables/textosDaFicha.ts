@@ -14,3 +14,7 @@ const DECISAO: Record<string, string> = {
 }
 export const textoDaDecisao = (decisao: string | null) =>
   DECISAO[decisao ?? ''] ?? 'situação que esta tela ainda não conhece'
+
+/** As sugestões do produto, da data limite mais próxima para a mais distante. */
+export const porData = <T extends { data_limite: string }>(sugestoes: T[]): T[] =>
+  [...sugestoes].sort((a, b) => (a.data_limite < b.data_limite ? -1 : a.data_limite > b.data_limite ? 1 : 0))

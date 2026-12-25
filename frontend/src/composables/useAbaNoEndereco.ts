@@ -6,8 +6,11 @@ import type { Grupo } from './textosDeCompras'
 
 export const POR_VEZ: Record<Grupo, number> = { agora: 50, proximas: 50, fora_do_orcamento: 20 }
 
-/** `porVez`: quantos itens cada aba mostra de cada vez. A primeira chave é a aba inicial. */
-export function useAbaNoEndereco<T extends string>(porVez: Record<T, number>) {
+/**
+ * `porVez`: quantos itens cada aba mostra de cada vez. A primeira chave é a inicial.
+ * `nome`: o parâmetro do endereço que guarda a escolhida.
+ */
+export function useAbaNoEndereco<T extends string>(porVez: Record<T, number>, nome = 'aba') {
   const rota = useRoute()
   const roteador = useRouter()
   const ids = Object.keys(porVez) as T[]
@@ -26,7 +29,7 @@ export function useAbaNoEndereco<T extends string>(porVez: Record<T, number>) {
     () => rota.query,
     (consulta) => {
       if (rota.path !== onde) return // saindo da tela
-      ativa.value = ids.find((id) => id === consulta.aba) ?? inicial
+      ativa.value = ids.find((id) => id === consulta[nome]) ?? inicial
       for (const id of ids) limites[id] = quantas(consulta[id], id)
     },
     { immediate: true },
@@ -34,7 +37,7 @@ export function useAbaNoEndereco<T extends string>(porVez: Record<T, number>) {
 
   watch([ativa, limites], () => {
     const consulta: Record<string, string> = {}
-    if (ativa.value !== inicial) consulta.aba = ativa.value
+    if (ativa.value !== inicial) consulta[nome] = ativa.value
     for (const id of ids) {
       if (limites[id] > porVez[id]) consulta[id] = String(limites[id])
     }

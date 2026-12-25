@@ -26,10 +26,14 @@ async function conferirComApi(page: Page, d: DetalheSku) {
     await expect(situacao).toContainText(`${s.estoque_atual.toLocaleString('pt-BR')} unidade`)
   }
   const sugestoes = page.getByRole('region', { name: 'Sugestões de compra' })
-  await expect(sugestoes.getByRole('listitem')).toHaveCount(d.sugestoes_compra.length)
-  for (const [i, x] of d.sugestoes_compra.entries()) {
-    await expect(sugestoes.getByRole('listitem').nth(i)).toContainText(reais(x.valor))
-    await expect(sugestoes.getByRole('listitem').nth(i)).toContainText(data(x.data_limite))
+  const todas = sugestoes.getByRole('button', { name: /^Mostrar todas/ })
+  if (await todas.isVisible()) await todas.click()
+  const linhas = sugestoes.locator('tbody tr')
+  await expect(linhas).toHaveCount(d.sugestoes_compra.length)
+  const porData = [...d.sugestoes_compra].sort((a, b) => a.data_limite.localeCompare(b.data_limite))
+  for (const [i, x] of porData.entries()) {
+    await expect(linhas.nth(i)).toContainText(reais(x.valor))
+    await expect(linhas.nth(i)).toContainText(data(x.data_limite))
   }
   const faltas = d.serie_diaria.filter((dia) => dia.ruptura).length
   await expect(main).toContainText(
