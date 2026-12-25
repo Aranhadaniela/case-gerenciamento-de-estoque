@@ -91,7 +91,23 @@ test('todos os dias sem estimativa: nunca parece perda zero', async ({ page }) =
   await expect(linhas(page).getByRole('cell').nth(2)).toHaveText(NAO)
   await expect(linhas(page).getByRole('cell').nth(3)).toHaveText(NAO)
   await expect(page.getByRole('main')).not.toContainText(/R\$\s0,00/)
-  await expect(page.getByRole('main')).not.toContainText('ficaram sem estimativa')
+  await expect(perda(page)).toContainText('Os 6 dias ficaram sem estimativa.')
+  await expect(linhas(page)).toContainText('Os 6 dias ficaram sem estimativa.')
+})
+
+test('receita zero com um dia sem estimativa: não se sabe quanto foi', async ({ page }) => {
+  const zero = { dias_sem_estimativa: 1, receita_perdida: 0, margem_perdida: 0 }
+  await simularRupturas(page, [falta({ ...zero, unidades_perdidas: 0 })], (r) =>
+    Object.assign(r.totais, { dias_ruptura: 6, ...zero }),
+  )
+  await page.goto('/ruptura')
+  await expect(perda(page).locator('.destaque')).toHaveText(NAO)
+  await expect(perda(page)).toContainText(`lucro que deixou de entrar): ${NAO}`)
+  await expect(perda(page)).toContainText('1 dos 6 dias ficou sem estimativa.')
+  await expect(perda(page)).not.toContainText('o valor não inclui')
+  await expect(linhas(page).getByRole('cell').nth(2)).toHaveText(NAO)
+  await expect(linhas(page).getByRole('cell').nth(3)).toHaveText(NAO)
+  await expect(linhas(page)).toContainText('1 dos 6 dias ficou sem estimativa.')
 })
 
 test('parte sem estimativa: valor e aviso, no item e no topo', async ({ page }) => {
@@ -222,10 +238,10 @@ test('mais de 50, e a ficha volta ao mesmo período e às mesmas linhas', async 
     'aria-current',
     'true',
   )
-  // O período do gráfico da ficha é outro: não muda o da volta.
-  await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
-  await botao(page, TUDO).click()
+  // O gráfico abre no período da Ruptura; trocar na ficha não muda o da volta.
+  await expect(botao(page, TUDO)).toHaveAttribute('aria-pressed', 'true')
   await botao(page, NOVENTA).click()
+  await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
   await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
   await expect(page).toHaveURL('/ruptura?historico=100&periodo=historico')
@@ -317,4 +333,17 @@ test.describe('tela de 360px', () => {
     await page.getByText('Como a estimativa é feita').click()
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
+})
+
+test('da Ruptura em 90 dias, a ficha abre em 90; trocar não muda a volta', async ({ page }) => {
+  await simularRupturas(page)
+  await simularFicha(page)
+  await page.goto('/ruptura')
+  await page.getByRole('link', { name: 'Produto fictício' }).click()
+  await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
+  await botao(page, TUDO).click()
+  await expect(botao(page, TUDO)).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
+  await expect(page).toHaveURL('/ruptura')
+  await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
 })

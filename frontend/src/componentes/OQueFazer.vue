@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { formatarNumero, formatarReais, SEM_CALCULO } from '@/composables/formatos'
+import { perdaIncalculavel } from '@/composables/textosDaRuptura'
 import type { VisaoGeral } from '@/tipos/api'
 
 const props = defineProps<{ visao: VisaoGeral }>()
@@ -51,8 +52,7 @@ function faltas(): Linha {
   const { receita_perdida, dias_sem_estimativa } = props.visao.ruptura.ultimos_90_dias
   const titulo = 'Venda perdida estimada nos últimos 90 dias'
   const botao = { texto: 'Ver faltas', destino: '/ruptura' }
-  // Zero com dias sem estimativa não é "nada perdido": não se sabe quanto foi.
-  if (receita_perdida === 0 && dias_sem_estimativa > 0) {
+  if (perdaIncalculavel({ receita_perdida, dias_sem_estimativa })) {
     return { titulo, valor: SEM_CALCULO, frase: 'Houve falta de produto sem dados para estimar.', botao }
   }
   if (receita_perdida === 0) return { titulo, frase: 'Nenhuma venda perdida estimada.' }

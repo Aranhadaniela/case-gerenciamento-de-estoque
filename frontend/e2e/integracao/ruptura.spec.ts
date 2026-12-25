@@ -25,7 +25,7 @@ async function conferir(page: Page, r: Rupturas) {
     await expect(linhas.nth(i)).toContainText(item.sku)
     const celulas = linhas.nth(i).getByRole('cell')
     await expect(celulas.nth(1)).toHaveText(String(item.dias_ruptura))
-    if (item.dias_sem_estimativa < item.dias_ruptura) {
+    if (item.receita_perdida !== 0 || !item.dias_sem_estimativa) {
       await expect(celulas.nth(3)).toHaveText(reais(item.receita_perdida))
     } else {
       await expect(celulas.nth(3)).toHaveText('não foi possível calcular')
@@ -60,6 +60,10 @@ test('totais e itens da API nos dois períodos; igual à Visão geral; ficha e v
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(primeiro.descricao, {
     timeout: 30_000,
   })
+  await expect(page.getByRole('button', { name: 'Todo o histórico' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
   await expect(page.getByRole('button', { name: 'Todo o histórico' })).toHaveAttribute(
     'aria-pressed',

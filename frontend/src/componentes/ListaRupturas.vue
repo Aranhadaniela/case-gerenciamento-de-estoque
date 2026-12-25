@@ -5,7 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { formatarNumero, formatarReais, SEM_CALCULO } from '@/composables/formatos'
 import {
   avisoDeDias,
-  semEstimativa,
+  perdaIncalculavel,
   textoDaCampanha,
   textoDasUnidades,
 } from '@/composables/textosDaRuptura'
@@ -23,7 +23,8 @@ const corpo = useTemplateRef('corpo')
 // A ficha recebe o que é preciso para voltar ao mesmo período e à mesma quantidade de linhas.
 const paraFicha = computed(() => {
   const { periodo, ...linhas } = rota.query
-  return { ...linhas, de: 'ruptura', ...(periodo ? { periodo_de_origem: periodo } : {}) }
+  // `periodo` é o do gráfico da ficha, que abre no mesmo; `periodo_de_origem` é o da volta.
+  return { ...linhas, de: 'ruptura', ...(periodo ? { periodo, periodo_de_origem: periodo } : {}) }
 })
 
 async function mostrarMais() {
@@ -68,10 +69,10 @@ async function mostrarMais() {
             {{ formatarNumero(item.dias_ruptura) }}
           </td>
           <td role="cell" data-rotulo="Unidades não vendidas" class="numero">
-            {{ semEstimativa(item) ? SEM_CALCULO : textoDasUnidades(item.unidades_perdidas) }}
+            {{ perdaIncalculavel(item) ? SEM_CALCULO : textoDasUnidades(item.unidades_perdidas) }}
           </td>
           <td role="cell" data-rotulo="Receita perdida (estimativa)" class="numero">
-            {{ semEstimativa(item) ? SEM_CALCULO : formatarReais(item.receita_perdida) }}
+            {{ perdaIncalculavel(item) ? SEM_CALCULO : formatarReais(item.receita_perdida) }}
           </td>
         </tr>
       </tbody>

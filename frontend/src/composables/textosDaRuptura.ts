@@ -1,20 +1,24 @@
 // As frases da tela Ruptura. Um dia sem estimativa não entra nas perdas da API: nunca é perda zero.
 import { formatarNumero, SEM_CALCULO } from './formatos'
 
-interface Dias {
-  dias_ruptura: number
-  dias_sem_estimativa: number
-}
+/**
+ * Zero com dias sem estimativa não é "nada perdido": não se sabe quanto foi.
+ * A mesma regra vale na Ruptura e na Visão geral.
+ */
+export const perdaIncalculavel = (d: { receita_perdida: number; dias_sem_estimativa: number }) =>
+  d.receita_perdida === 0 && d.dias_sem_estimativa > 0
 
-/** Nenhum dia tem estimativa: os valores da API são 0, mas não querem dizer zero. */
-export const semEstimativa = (d: Dias) =>
-  d.dias_ruptura > 0 && d.dias_sem_estimativa >= d.dias_ruptura
-
-/** "2 dos 6 dias ficaram sem estimativa", só quando é uma parte. */
-export function avisoDeDias(d: Dias): string | null {
-  if (!d.dias_sem_estimativa || semEstimativa(d)) return null
-  const verbo = d.dias_sem_estimativa === 1 ? 'ficou' : 'ficaram'
-  return `${formatarNumero(d.dias_sem_estimativa)} dos ${formatarNumero(d.dias_ruptura)} dias ${verbo} sem estimativa`
+/** "2 dos 6 dias ficaram sem estimativa" */
+export function avisoDeDias(d: { dias_ruptura: number; dias_sem_estimativa: number }): string | null {
+  const { dias_sem_estimativa: sem, dias_ruptura: total } = d
+  if (!sem) return null
+  if (sem >= total) {
+    return total === 1
+      ? 'O único dia ficou sem estimativa'
+      : `Os ${formatarNumero(total)} dias ficaram sem estimativa`
+  }
+  const verbo = sem === 1 ? 'ficou' : 'ficaram'
+  return `${formatarNumero(sem)} dos ${formatarNumero(total)} dias ${verbo} sem estimativa`
 }
 
 export function textoDasUnidades(unidades: number | null): string {

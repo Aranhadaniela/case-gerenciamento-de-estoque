@@ -6,7 +6,7 @@ import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
 import ListaRupturas from '@/componentes/ListaRupturas.vue'
 import SeletorDePeriodo from '@/componentes/SeletorDePeriodo.vue'
 import { formatarReais, SEM_CALCULO } from '@/composables/formatos'
-import { avisoDeDias, semEstimativa, textoDoTotal } from '@/composables/textosDaRuptura'
+import { avisoDeDias, perdaIncalculavel, textoDoTotal } from '@/composables/textosDaRuptura'
 import { useAbaNoEndereco } from '@/composables/useAbaNoEndereco'
 import { useConsulta } from '@/composables/useConsulta'
 import type { Rupturas } from '@/tipos/api'
@@ -45,15 +45,16 @@ const atual = computed(() => (dados.value?.periodo === periodo.value ? dados.val
       <section v-else class="cartao" aria-labelledby="titulo-perda">
         <h2 id="titulo-perda">Receita perdida estimada</h2>
         <p class="destaque">
-          {{ semEstimativa(atual.totais) ? SEM_CALCULO : formatarReais(atual.totais.receita_perdida) }}
+          {{ perdaIncalculavel(atual.totais) ? SEM_CALCULO : formatarReais(atual.totais.receita_perdida) }}
         </p>
         <p v-if="avisoDeDias(atual.totais)" class="alerta">
-          {{ avisoDeDias(atual.totais) }}: o valor não inclui esses dias.
+          {{ avisoDeDias(atual.totais)
+          }}{{ perdaIncalculavel(atual.totais) ? '.' : ': o valor não inclui esses dias.' }}
         </p>
         <p>
           Margem perdida estimada (lucro que deixou de entrar):
           <strong>
-            {{ semEstimativa(atual.totais) ? SEM_CALCULO : formatarReais(atual.totais.margem_perdida) }}
+            {{ perdaIncalculavel(atual.totais) ? SEM_CALCULO : formatarReais(atual.totais.margem_perdida) }}
           </strong>
         </p>
         <p>{{ textoDoTotal(atual.totais.skus, atual.totais.dias_ruptura) }}</p>
