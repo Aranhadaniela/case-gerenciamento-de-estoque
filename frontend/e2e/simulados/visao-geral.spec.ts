@@ -68,6 +68,21 @@ test('destaque, legenda com todas as partes e as três ações', async ({ page }
   }
 })
 
+test('destaque abreviado em milhões', async ({ page }) => {
+  await simularVisao(
+    page,
+    outraVisao((v) => {
+      v.capital_em_estoque.total = 2_500_000
+      v.estoque_parado.capital_parado = 1_234_567.89
+    }),
+  )
+  await page.goto('/')
+  await expect(capital(page)).toContainText(
+    'R$ 1,2 mi parados, ou 49% dos R$ 2,5 mi em estoque',
+  )
+  await expect(capital(page)).toContainText('R$ 1.234.567,89 parados de R$ 2.500.000,00')
+})
+
 test('parte muito pequena continua visível, e não avaliado aparece separado', async ({ page }) => {
   await simularVisao(
     page,

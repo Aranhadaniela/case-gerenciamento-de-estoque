@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useSituacao } from '@/composables/useSituacao'
 import Arquivos from '@/paginas/Arquivos.vue'
+import Compras from '@/paginas/Compras.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
@@ -23,7 +24,7 @@ const decidir = (path: string, titulo: string) => ({
 export const telas = [
   { ...decidir('/', 'Visão geral'), component: VisaoGeral },
   decidir('/preparar-pedidos', 'Preparar pedidos'),
-  decidir('/compras', 'Compras'),
+  { ...decidir('/compras', 'Compras'), component: Compras },
   decidir('/estoque-parado', 'Estoque parado'),
   decidir('/ruptura', 'Ruptura'),
   decidir('/simulador', 'Simulador'),

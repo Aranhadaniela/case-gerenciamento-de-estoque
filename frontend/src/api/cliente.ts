@@ -27,20 +27,42 @@ export async function chamar<T>(caminho: string, opcoes?: RequestInit): Promise<
     throw new ErroApi(0, 'api_desligada', SEM_API)
   }
 
-  let corpo: unknown
+  const corpo = lerJson(resposta.status, texto)
+  if (resposta.ok) return corpo as T
+  throw erroDoCorpo(resposta.status, corpo)
+}
+
+/** Como chamar, para respostas que são um arquivo. Os erros saem iguais. */
+export async function baixar(caminho: string, nomePadrao: string, opcoes?: RequestInit) {
+  let resposta: Response
+  let conteudo: Blob
   try {
-    corpo = JSON.parse(texto)
+    resposta = await fetch(caminho, opcoes)
+    conteudo = await resposta.blob()
+  } catch {
+    throw new ErroApi(0, 'api_desligada', SEM_API)
+  }
+  if (!resposta.ok) throw erroDoCorpo(resposta.status, lerJson(resposta.status, await conteudo.text()))
+
+  const cabecalho = resposta.headers.get('Content-Disposition') ?? ''
+  const nome = /filename="?([^";]+)"?/i.exec(cabecalho)?.[1] ?? nomePadrao
+  return { conteudo, nome }
+}
+
+function lerJson(status: number, texto: string): unknown {
+  try {
+    return JSON.parse(texto)
   } catch {
     // Com a API desligada, o proxy responde um erro 5xx que não é JSON.
-    if (resposta.status >= 500) throw new ErroApi(resposta.status, 'api_desligada', SEM_API)
-    throw new ErroApi(resposta.status, 'resposta_invalida', 'O servidor respondeu de um jeito inesperado.')
+    if (status >= 500) throw new ErroApi(status, 'api_desligada', SEM_API)
+    throw new ErroApi(status, 'resposta_invalida', 'O servidor respondeu de um jeito inesperado.')
   }
+}
 
-  if (resposta.ok) return corpo as T
-
+function erroDoCorpo(status: number, corpo: unknown): ErroApi {
   const erro = corpo as { codigo?: string; mensagem?: string; detalhes?: unknown } | null
-  throw new ErroApi(
-    resposta.status,
+  return new ErroApi(
+    status,
     erro?.codigo ?? 'erro_inesperado',
     erro?.mensagem ?? 'Algo deu errado. Tente de novo.',
     erro?.detalhes,

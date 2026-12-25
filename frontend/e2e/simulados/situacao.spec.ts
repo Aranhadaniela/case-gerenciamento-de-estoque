@@ -1,3 +1,4 @@
+import { simularCompras } from '../apoio/compras'
 import {
   comDados,
   erroApi,
@@ -86,6 +87,7 @@ test.describe('bloqueios', () => {
 
   test('com dados e parâmetros, abre', async ({ page }) => {
     await simularSituacao(page, { ...comDados, tem_parametros: true })
+    await simularCompras(page)
     await page.goto('/compras')
     await expect(page.getByRole('heading', { name: 'Compras' })).toBeVisible()
     await expect(page).toHaveURL('/compras')

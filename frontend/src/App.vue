@@ -32,7 +32,8 @@ onUnmounted(pararDeFocar)
     <main ref="conteudo" class="conteudo" tabindex="-1">
       <!-- Primeira abertura: a rota ainda está esperando a situação. -->
       <p v-if="!rota.matched.length" role="status">Carregando...</p>
-      <template v-else-if="rota.meta.grupo === 'Decidir' && !situacao">
+      <!-- A tela que vai ser desviada não chega a montar, para não consultar a API à toa. -->
+      <template v-else-if="rota.meta.grupo === 'Decidir' && (!situacao || desvio(rota, situacao))">
         <h1>{{ rota.meta.titulo }}</h1>
         <AvisoErro v-if="erro" :mensagem="erro.message" :ocupado="carregando" @tentar="atualizar" />
         <p v-else role="status">Carregando...</p>
