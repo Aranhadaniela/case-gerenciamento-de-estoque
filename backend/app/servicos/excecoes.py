@@ -1,5 +1,7 @@
 """Erros de negócio. As rotas (etapa 6) transformam estes em resposta 409."""
 
+from app.calculo.constantes import DATA_MAXIMA, DATA_MINIMA, MAX_PERIODO_REVISAO_DIAS
+
 
 class DadosNaoCarregados(Exception):
     def __init__(self):
@@ -30,3 +32,16 @@ class LimiteDeEspacos(Exception):
 class EnvioEmAndamento(Exception):
     def __init__(self):
         super().__init__("Há um envio de dados em andamento neste espaço. Espere ele terminar.")
+
+
+class EspacoApagado(Exception):
+    def __init__(self):
+        super().__init__("Este espaço foi apagado enquanto o pedido era atendido. Tente de novo.")
+
+
+class ParametrosForaDosLimites(Exception):
+    def __init__(self):
+        super().__init__(
+            "Um parâmetro gravado antes dos limites atuais impede o cálculo. Abra Parâmetros, corrija e salve: "
+            f"período de revisão até {MAX_PERIODO_REVISAO_DIAS} dias e campanhas entre "
+            f"{DATA_MINIMA:%d/%m/%Y} e {DATA_MAXIMA:%d/%m/%Y}.")

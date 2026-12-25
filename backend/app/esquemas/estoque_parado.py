@@ -1,9 +1,11 @@
 """Resposta de GET /api/estoque-parado e corpo do PUT."""
+import re
 from datetime import date
 from typing import Literal
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, field_validator
 
+from app.calculo.constantes import CARACTERES_DE_CONTROLE
 from app.esquemas.base import Esquema
 from app.esquemas.visao_geral import MotivoParado
 
@@ -92,6 +94,13 @@ class EstoqueParado(Esquema):
 class DecisaoEntrada(Esquema):
     status: StatusDecisao
     observacao: str = Field(default="", max_length=2000)
+
+    @field_validator("observacao")
+    @classmethod
+    def sem_controle(cls, texto: str) -> str:
+        if re.search(CARACTERES_DE_CONTROLE, texto):
+            raise ValueError("a observação tem caracteres invisíveis")
+        return texto
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"status": "em_analise",
                                                                "observacao": "Avaliar promoção"}]})

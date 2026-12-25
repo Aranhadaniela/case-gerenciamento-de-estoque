@@ -22,3 +22,4 @@ class ResultadoCarga(BaseModel):
     alertas: list[AlertaDados]
     linhas_gravadas: dict[str, int]
     arquivos: list[dict] = []  # situação por arquivo (ok, com_erro, nao_conferido)
+    registro: dict | None = None  # a carga gravada: carregada_em, arquivos, ajustes

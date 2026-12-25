@@ -79,8 +79,8 @@ def test_valores_validos_continuam_aceitos(cliente, campo, valor, gravado):
     assert lido == gravado
 
 
-def test_o_maior_numero_de_dias_cabe_na_coluna():
-    Parametros.model_validate(com("limite_cobertura_dias", 2**31 - 1))
+def test_o_maior_limite_de_cobertura_e_aceito():
+    Parametros.model_validate(com("limite_cobertura_dias", 3650))
 
 
 def test_o_simulador_continua_aceitando_nivel_com_mais_casas(cliente):

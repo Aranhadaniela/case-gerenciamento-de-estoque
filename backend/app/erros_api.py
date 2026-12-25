@@ -8,8 +8,8 @@ from starlette.exceptions import HTTPException as ErroHttp
 
 from app.agente.erros import ErroDoAgente
 from app.calculo.simulador import NivelDeServicoInvalido
-from app.servicos.excecoes import (DadosNaoCarregados, EnvioEmAndamento, LimiteDeEspacos, ParametrosAusentes,
-                                   SkuNaoEncontrado)
+from app.servicos.excecoes import (DadosNaoCarregados, EnvioEmAndamento, EspacoApagado, LimiteDeEspacos,
+                                   ParametrosAusentes, ParametrosForaDosLimites, SkuNaoEncontrado)
 
 log = logging.getLogger("estoque.api")
 
@@ -45,6 +45,10 @@ def registrar_tratadores(app: FastAPI) -> None:
     async def _sem_parametros(_: Request, e: ParametrosAusentes):
         return resposta(409, "parametros_ausentes", str(e))
 
+    @app.exception_handler(ParametrosForaDosLimites)
+    async def _fora(_: Request, e: ParametrosForaDosLimites):
+        return resposta(409, "parametros_fora_dos_limites", str(e))
+
     @app.exception_handler(LimiteDeEspacos)
     async def _cheio(_: Request, e: LimiteDeEspacos):
         return resposta(503, "limite_de_espacos", str(e))
@@ -52,6 +56,10 @@ def registrar_tratadores(app: FastAPI) -> None:
     @app.exception_handler(EnvioEmAndamento)
     async def _envio(_: Request, e: EnvioEmAndamento):
         return resposta(409, "envio_em_andamento", str(e))
+
+    @app.exception_handler(EspacoApagado)
+    async def _apagado(_: Request, e: EspacoApagado):
+        return resposta(409, "espaco_apagado", str(e))
 
     @app.exception_handler(SkuNaoEncontrado)
     async def _sku(_: Request, e: SkuNaoEncontrado):

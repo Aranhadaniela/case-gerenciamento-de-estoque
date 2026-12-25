@@ -25,6 +25,12 @@ def processar_detalhado(conteudos: dict[str, bytes]) -> dict:
         return {"tabelas": None, "erros": erros, "alertas": [], "linhas_lidas": linhas_lidas,
                 "arquivos_lidos": set(lidas)}
     limpas, alertas = limpar(tipadas)
+    if limpas["estoque"].empty:  # sem nenhum saldo válido não há o que calcular
+        erros = [ErroDados(arquivo=ARQUIVOS["estoque"][0], linha=None,
+                           motivo="nenhuma leitura de estoque válida (zero ou mais)",
+                           como_corrigir="Envie estoque_diario.csv com pelo menos um saldo que não seja negativo.")]
+        return {"tabelas": None, "erros": erros, "alertas": [], "linhas_lidas": linhas_lidas,
+                "arquivos_lidos": set(lidas)}
     return {"tabelas": limpas, "erros": [], "alertas": alertas, "linhas_lidas": linhas_lidas,
             "arquivos_lidos": set(lidas)}
 

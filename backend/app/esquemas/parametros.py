@@ -1,19 +1,16 @@
 """Parâmetros editáveis. Percentuais são frações: 0,12 = 12%."""
 import math
+import re
 from datetime import date
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator,
+                      model_validator)
 
-# Limites das colunas (ver app/modelos/tabelas.py). Fora deles, o banco estoura ou arredonda sem avisar.
-CASAS_GUARDADAS = 4                    # Numeric(14, 4) e Numeric(6, 4)
-MAIOR_VALOR_EM_DINHEIRO = 9_999_999_999.9999
-MAIOR_NUMERO_DE_DIAS = 2**31 - 1       # Integer
+from app.calculo.constantes import (CARACTERES_DE_CONTROLE, DATA_MAXIMA, DATA_MINIMA, MAX_CAMPANHAS, MAX_DINHEIRO,
+                                    MAX_LIMITE_COBERTURA_DIAS, MAX_PERIODO_REVISAO_DIAS, MIN_DINHEIRO)
 
-# Limites do cálculo (e não das colunas). Valem só na entrada: o que já está gravado é lido como está.
-MAIOR_PERIODO_DE_REVISAO = 3650        # dias; valores enormes estouram as datas da simulação
-PRIMEIRA_DATA_DE_CAMPANHA = date(2000, 1, 1)
-ULTIMA_DATA_DE_CAMPANHA = date(2100, 12, 31)
+CASAS_GUARDADAS = 4  # Numeric(14, 4) e Numeric(6, 4): com mais casas, o banco arredonda sem avisar
 
 
 def _e_sobra_de_representacao(valor: float, arredondado: float) -> bool:
@@ -47,9 +44,16 @@ class NiveisServico(BaseModel):
 
 
 class Campanha(BaseModel):
-    nome: str = Field(min_length=1)
-    inicio: date = Field(ge=PRIMEIRA_DATA_DE_CAMPANHA, le=ULTIMA_DATA_DE_CAMPANHA)
-    fim: date = Field(ge=PRIMEIRA_DATA_DE_CAMPANHA, le=ULTIMA_DATA_DE_CAMPANHA)
+    nome: str = Field(min_length=1, max_length=200)
+    inicio: date = Field(ge=DATA_MINIMA, le=DATA_MAXIMA)
+    fim: date = Field(ge=DATA_MINIMA, le=DATA_MAXIMA)
+
+    @field_validator("nome")
+    @classmethod
+    def nome_legivel(cls, nome: str) -> str:
+        if not nome.strip() or re.search(CARACTERES_DE_CONTROLE, nome):
+            raise ValueError("o nome da campanha está em branco ou tem caracteres invisíveis")
+        return nome
 
     @model_validator(mode="after")
     def inicio_antes_do_fim(self):
@@ -59,14 +63,14 @@ class Campanha(BaseModel):
 
 
 class Parametros(BaseModel):
-    orcamento_90_dias: Decimal4 = Field(gt=0, le=MAIOR_VALOR_EM_DINHEIRO)
+    orcamento_90_dias: Decimal4 = Field(ge=MIN_DINHEIRO, le=MAX_DINHEIRO)
     custo_capital_ano: Decimal4 = Field(ge=0, le=1)
     custo_armazenagem_mes: Decimal4 = Field(ge=0, le=1)
     desconto_maximo: Decimal4 = Field(ge=0, le=1)
     nivel_servico: NiveisServico
-    limite_cobertura_dias: int = Field(gt=0, le=MAIOR_NUMERO_DE_DIAS)
-    periodo_revisao_dias: int = Field(gt=0, le=MAIOR_PERIODO_DE_REVISAO)
-    campanhas: list[Campanha] = []
+    limite_cobertura_dias: int = Field(gt=0, le=MAX_LIMITE_COBERTURA_DIAS)
+    periodo_revisao_dias: int = Field(gt=0, le=MAX_PERIODO_REVISAO_DIAS)
+    campanhas: list[Campanha] = Field(default=[], max_length=MAX_CAMPANHAS)
 
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "orcamento_90_dias": 50000, "custo_capital_ano": 0.12, "custo_armazenagem_mes": 0.01,

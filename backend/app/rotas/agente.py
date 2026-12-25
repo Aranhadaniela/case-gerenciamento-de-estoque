@@ -25,7 +25,7 @@ def _erro(descricao: str) -> dict:
 ERRO_404_RASCUNHO = {404: _erro("rascunho_nao_encontrado")}
 ERROS_DA_RODADA = {
     **ERRO_403,
-    409: _erro("dados_nao_carregados, parametros_ausentes, dados_proprios_bloqueados, "
+    409: _erro("dados_nao_carregados, parametros_ausentes, parametros_fora_dos_limites, dados_proprios_bloqueados, "
                "confirmacao_necessaria, rodada_em_andamento ou dados_mudaram_durante_rodada"),
     429: _erro("limite_rodadas_espaco, limite_rodadas_total ou ia_limite_atingido (provedor)"),
     422: _erro("entrada_invalida"), 502: _erro("ia_indisponivel"), 503: _erro("ia_nao_configurada")}
