@@ -4,6 +4,7 @@ import Arquivos from '@/paginas/Arquivos.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
+import VisaoGeral from '@/paginas/VisaoGeral.vue'
 import type { Situacao } from '@/tipos/api'
 
 declare module 'vue-router' {
@@ -20,7 +21,7 @@ const decidir = (path: string, titulo: string) => ({
 })
 
 export const telas = [
-  decidir('/', 'Visão geral'),
+  { ...decidir('/', 'Visão geral'), component: VisaoGeral },
   decidir('/preparar-pedidos', 'Preparar pedidos'),
   decidir('/compras', 'Compras'),
   decidir('/estoque-parado', 'Estoque parado'),
