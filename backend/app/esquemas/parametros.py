@@ -10,6 +10,11 @@ CASAS_GUARDADAS = 4                    # Numeric(14, 4) e Numeric(6, 4)
 MAIOR_VALOR_EM_DINHEIRO = 9_999_999_999.9999
 MAIOR_NUMERO_DE_DIAS = 2**31 - 1       # Integer
 
+# Limites do cálculo (e não das colunas). Valem só na entrada: o que já está gravado é lido como está.
+MAIOR_PERIODO_DE_REVISAO = 3650        # dias; valores enormes estouram as datas da simulação
+PRIMEIRA_DATA_DE_CAMPANHA = date(2000, 1, 1)
+ULTIMA_DATA_DE_CAMPANHA = date(2100, 12, 31)
+
 
 def _e_sobra_de_representacao(valor: float, arredondado: float) -> bool:
     """99.9 / 100 dá 0.9990000000000001: é 0.999. A folga é de poucas unidades do último bit."""
@@ -43,8 +48,8 @@ class NiveisServico(BaseModel):
 
 class Campanha(BaseModel):
     nome: str = Field(min_length=1)
-    inicio: date
-    fim: date
+    inicio: date = Field(ge=PRIMEIRA_DATA_DE_CAMPANHA, le=ULTIMA_DATA_DE_CAMPANHA)
+    fim: date = Field(ge=PRIMEIRA_DATA_DE_CAMPANHA, le=ULTIMA_DATA_DE_CAMPANHA)
 
     @model_validator(mode="after")
     def inicio_antes_do_fim(self):
@@ -60,7 +65,7 @@ class Parametros(BaseModel):
     desconto_maximo: Decimal4 = Field(ge=0, le=1)
     nivel_servico: NiveisServico
     limite_cobertura_dias: int = Field(gt=0, le=MAIOR_NUMERO_DE_DIAS)
-    periodo_revisao_dias: int = Field(gt=0, le=MAIOR_NUMERO_DE_DIAS)
+    periodo_revisao_dias: int = Field(gt=0, le=MAIOR_PERIODO_DE_REVISAO)
     campanhas: list[Campanha] = []
 
     model_config = ConfigDict(json_schema_extra={"examples": [{

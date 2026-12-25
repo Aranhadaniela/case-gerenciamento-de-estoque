@@ -34,6 +34,11 @@ CODIGO_NAO_AVALIADO = {"sem demanda conhecida": "sem_demanda_conhecida", "sem le
 DECISAO_PARA_DECIDIR = ("pendente", "em_analise")
 
 
+def so_para_decidir(parados: pd.DataFrame) -> pd.DataFrame:
+    """Itens parados ainda sem decisão. Usado aqui e na Visão geral, para os dois números baterem."""
+    return parados[parados["acao_status"].isin(DECISAO_PARA_DECIDIR)]
+
+
 def cadastro_com_classe(tabelas: dict[str, pd.DataFrame], data_ref: pd.Timestamp) -> pd.DataFrame:
     """sku, descricao, marca, categoria, fornecedor, status e classe ABC de todos os SKUs."""
     cad = tabelas["skus"][["sku", "descricao", "marca", "categoria", "fornecedor", "status"]]
@@ -178,7 +183,7 @@ def listar_estoque_parado(resultado: dict, tabelas: dict, fornecedor=None, categ
         parados = parados[parados["motivo"] == motivo]
     sem_filtro_de_decisao = parados
     if decisao == "para_decidir":
-        parados = parados[parados["decisao"].isin(DECISAO_PARA_DECIDIR)]
+        parados = so_para_decidir(parados)
     elif decisao == "decididos":
         parados = parados[parados["decisao"] == "decidido"]
     nao = base[base["situacao"] == "nao_avaliado"]
