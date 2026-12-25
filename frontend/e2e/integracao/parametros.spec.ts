@@ -74,6 +74,19 @@ test('campanha: adicionar, recarregar com as mesmas datas, remover', async ({ pa
   expect((await naApi(page)).campanhas).toEqual([])
 })
 
+test('limites: a API de verdade aceita os máximos da tela', async ({ page }) => {
+  await page.goto('/parametros')
+  await preencher(page, { 'Limite de cobertura': '3650', 'Período de revisão': '3650' })
+  await adicionarCampanha(page, 1, 'x'.repeat(200), '2000-01-01', '2100-12-31')
+  await salvarEConfirmar(page)
+
+  expect(await naApi(page)).toMatchObject({
+    limite_cobertura_dias: 3650,
+    periodo_revisao_dias: 3650,
+    campanhas: [{ nome: 'x'.repeat(200), inicio: '2000-01-01', fim: '2100-12-31' }],
+  })
+})
+
 test('porcentagem: fração certa na API e o mesmo número na tela', async ({ page }) => {
   const digitado = {
     'Custo de capital': '12,5',

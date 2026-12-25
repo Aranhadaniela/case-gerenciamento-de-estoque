@@ -7,6 +7,7 @@ import {
   CAMPOS,
   chaveCampanha,
   daApi,
+  ERRO_DA_LISTA,
   novaCampanha,
   paraApi,
   validar,
@@ -36,7 +37,10 @@ export function useParametros() {
     () => formulario.value !== null && retrato(formulario.value) !== gravado.value,
   )
   const erroDe = (chave: string): string =>
-    (visiveis.has(chave) ? locais.value[chave] : '') || doServidor.value[chave] || ''
+    // O da lista aparece na hora: não há um campo de onde "sair".
+    (visiveis.has(chave) || chave === ERRO_DA_LISTA ? locais.value[chave] : '') ||
+    doServidor.value[chave] ||
+    ''
 
   function receber(novo: Formulario) {
     formulario.value = novo
@@ -49,7 +53,10 @@ export function useParametros() {
     carregando.value = true
     erroDeCarga.value = null
     try {
-      receber(daApi(await buscarParametros()))
+      const resposta = await buscarParametros()
+      receber(daApi(resposta))
+      // Valor gravado antes de um limite existir: o erro já aparece, para ser corrigido.
+      if (resposta.definidos) Object.keys(locais.value).forEach((chave) => visiveis.add(chave))
     } catch (falha) {
       erroDeCarga.value = comoErroApi(falha)
     } finally {
@@ -74,6 +81,7 @@ export function useParametros() {
   function removerCampanha(id: number) {
     if (!formulario.value) return
     formulario.value.campanhas = formulario.value.campanhas.filter((c) => c.id !== id)
+    delete doServidor.value[ERRO_DA_LISTA]
     salvo.value = false
   }
 

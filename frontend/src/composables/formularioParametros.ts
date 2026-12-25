@@ -2,7 +2,7 @@
 // ida e volta para o formato da API. Os limites são os de backend/app/esquemas/parametros.py e
 // das colunas em backend/app/modelos/tabelas.py. Quem decide de verdade é o backend.
 import type { Parametros, ParametrosResposta } from '@/tipos/api'
-import { converterPercentual, formatarNumero, lerNumero } from './formatos'
+import { converterPercentual, formatarData, formatarNumero, lerNumero } from './formatos'
 
 interface Regra {
   rotulo: string
@@ -15,7 +15,12 @@ interface Regra {
 
 const percentual = { unidade: '%', tipo: 'percentual', min: 0, max: 100 } as const
 const nivel = { unidade: '%', tipo: 'percentual', min: 50, max: 99.9 } as const
-const dias = { unidade: 'dias', tipo: 'dias', min: 1, max: 2147483647 } as const
+const dias = { unidade: 'dias', tipo: 'dias', min: 1, max: 3650 } as const
+
+export const PRIMEIRA_DATA = '2000-01-01'
+export const ULTIMA_DATA = '2100-12-31'
+export const MAX_CAMPANHAS = 50
+const MAX_NOME = 200
 
 // As chaves são os nomes que a API usa nos erros 422.
 export const REGRAS = {
@@ -107,12 +112,20 @@ function erroDoNumero(texto: string, regra: Regra): string {
     if (regra.tipo === 'percentual') {
       return `Use um valor de ${formatarNumero(regra.min)} a ${formatarNumero(regra.max)}.`
     }
-    return numero < regra.min ? 'Use um valor maior que zero.' : 'Número grande demais.'
+    if (numero < regra.min) return 'Use um valor maior que zero.'
+    // Sem ponto de milhar: "3650 dias".
+    return regra.tipo === 'dias' ? `Use no máximo ${regra.max} dias.` : 'Número grande demais.'
   }
   return ''
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
+// Texto AAAA-MM-DD se compara direto.
+const dentroDoPeriodo = (data: string) => data >= PRIMEIRA_DATA && data <= ULTIMA_DATA
+const FORA_DO_PERIODO = `Use uma data entre ${formatarData(PRIMEIRA_DATA)} e ${formatarData(ULTIMA_DATA)}.`
+
+/** Chave do erro da lista de campanhas como um todo. */
+export const ERRO_DA_LISTA = 'campanhas'
 
 /** Só os campos com problema. */
 export function validar({ valores, campanhas }: Formulario): Record<string, string> {
@@ -121,12 +134,24 @@ export function validar({ valores, campanhas }: Formulario): Record<string, stri
     const erro = erroDoNumero(valores[campo], REGRAS[campo])
     if (erro) erros[campo] = erro
   }
+  if (campanhas.length > MAX_CAMPANHAS) {
+    const sobram = campanhas.length - MAX_CAMPANHAS
+    erros[ERRO_DA_LISTA] =
+      `Há ${campanhas.length} campanhas e o máximo é ${MAX_CAMPANHAS}. Remova ${sobram} para salvar.`
+  }
   for (const c of campanhas) {
-    if (!c.nome.trim()) erros[chaveCampanha(c.id, 'nome')] = 'Preencha o nome.'
+    const nome = c.nome.trim()
+    if (!nome) erros[chaveCampanha(c.id, 'nome')] = 'Preencha o nome.'
+    // [...nome] conta como o backend: um emoji vale um caractere.
+    else if ([...nome].length > MAX_NOME) {
+      erros[chaveCampanha(c.id, 'nome')] = `Use no máximo ${MAX_NOME} caracteres.`
+    }
     if (!DATA.test(c.inicio)) erros[chaveCampanha(c.id, 'inicio')] = 'Informe a data de início.'
+    else if (!dentroDoPeriodo(c.inicio)) erros[chaveCampanha(c.id, 'inicio')] = FORA_DO_PERIODO
     if (!DATA.test(c.fim)) erros[chaveCampanha(c.id, 'fim')] = 'Informe a data de fim.'
+    else if (!dentroDoPeriodo(c.fim)) erros[chaveCampanha(c.id, 'fim')] = FORA_DO_PERIODO
     else if (DATA.test(c.inicio) && c.fim <= c.inicio) {
-      // Texto AAAA-MM-DD se compara direto. O backend também recusa o mesmo dia.
+      // O backend também recusa o mesmo dia.
       erros[chaveCampanha(c.id, 'fim')] = 'O fim precisa ser depois do início.'
     }
   }

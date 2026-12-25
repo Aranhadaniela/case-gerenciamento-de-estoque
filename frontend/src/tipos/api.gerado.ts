@@ -79,7 +79,8 @@ export interface paths {
         /**
          * Visão geral
          * @description Capital em estoque (sem sobreposição), estoque parado, rupturas, compras do grupo 'agora' e SKUs no
-         *     ponto de pedido. Tudo recalculado na hora.
+         *     ponto de pedido. Tudo recalculado na hora. `estoque_parado.capital_para_decidir` é o mesmo valor de
+         *     `totais_filtro.capital_dos_skus_parados` em /estoque-parado?decisao=para_decidir.
          */
         get: operations["visao_geral_api_visao_geral_get"];
         put?: never;
@@ -457,6 +458,21 @@ export interface components {
              */
             fim: string;
         };
+        /** CampanhaGravada */
+        CampanhaGravada: {
+            /** Nome */
+            nome: string;
+            /**
+             * Inicio
+             * Format: date
+             */
+            inicio: string;
+            /**
+             * Fim
+             * Format: date
+             */
+            fim: string;
+        };
         /** CapitalEmEstoque */
         CapitalEmEstoque: {
             /** Total */
@@ -761,6 +777,8 @@ export interface components {
             skus_parados: number;
             /** Capital Parado */
             capital_parado: number;
+            /** Capital Para Decidir */
+            capital_para_decidir: number;
             /** Excedente Valor */
             excedente_valor: number;
             /** Custo Anual Manter */
@@ -1062,6 +1080,15 @@ export interface components {
             /** Capital */
             capital: number;
         };
+        /** NiveisGravados */
+        NiveisGravados: {
+            /** A */
+            A: number;
+            /** B */
+            B: number;
+            /** C */
+            C: number;
+        };
         /** NiveisServico */
         NiveisServico: {
             /** A */
@@ -1126,13 +1153,13 @@ export interface components {
             custo_armazenagem_mes?: number | null;
             /** Desconto Maximo */
             desconto_maximo?: number | null;
-            nivel_servico?: components["schemas"]["NiveisServico"] | null;
+            nivel_servico?: components["schemas"]["NiveisGravados"] | null;
             /** Limite Cobertura Dias */
             limite_cobertura_dias?: number | null;
             /** Periodo Revisao Dias */
             periodo_revisao_dias?: number | null;
             /** Campanhas */
-            campanhas?: components["schemas"]["Campanha"][] | null;
+            campanhas?: components["schemas"]["CampanhaGravada"][] | null;
         };
         /** ParametrosUsados */
         ParametrosUsados: {
@@ -2035,7 +2062,7 @@ export interface operations {
                     "application/json": components["schemas"]["VisaoGeral"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2069,7 +2096,7 @@ export interface operations {
                     "application/json": components["schemas"]["ComprasSugeridas"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2108,7 +2135,7 @@ export interface operations {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2142,7 +2169,7 @@ export interface operations {
                     "application/json": components["schemas"]["Rupturas"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2186,7 +2213,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstoqueParado"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2248,7 +2275,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErroApi"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2286,7 +2313,7 @@ export interface operations {
                     "application/json": components["schemas"]["SkuResumo"][];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2328,7 +2355,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErroApi"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2368,7 +2395,7 @@ export interface operations {
                     "application/json": components["schemas"]["Simulador"];
                 };
             };
-            /** @description dados_nao_carregados ou parametros_ausentes */
+            /** @description dados_nao_carregados, parametros_ausentes ou parametros_fora_dos_limites */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2419,7 +2446,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErroApi"];
                 };
             };
-            /** @description dados_nao_carregados, parametros_ausentes, dados_proprios_bloqueados, confirmacao_necessaria, rodada_em_andamento ou dados_mudaram_durante_rodada */
+            /** @description dados_nao_carregados, parametros_ausentes, parametros_fora_dos_limites, dados_proprios_bloqueados, confirmacao_necessaria, rodada_em_andamento ou dados_mudaram_durante_rodada */
             409: {
                 headers: {
                     [name: string]: unknown;

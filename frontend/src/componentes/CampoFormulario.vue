@@ -8,6 +8,8 @@ const props = defineProps<{
   unidade?: string
   ajuda?: string
   erro?: string
+  min?: string
+  max?: string
 }>()
 
 // defineModel: o v-model de quem usa este componente.
@@ -31,7 +33,8 @@ const descricao = computed(() =>
         v-model="valor"
         :type="tipo ?? 'text'"
         :inputmode="numero ? 'decimal' : undefined"
-        :max="tipo === 'date' ? '9999-12-31' : undefined"
+        :min="min"
+        :max="max"
         autocomplete="off"
         :aria-invalid="erro ? 'true' : undefined"
         :aria-describedby="descricao || undefined"

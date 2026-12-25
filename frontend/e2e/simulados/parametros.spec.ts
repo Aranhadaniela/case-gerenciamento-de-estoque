@@ -104,6 +104,8 @@ const foraDoLimite = [
   ['Limite de cobertura', '0', /maior que zero/],
   ['Período de revisão', '7,5', /inteiro/],
   ['Período de revisão', 'dez', /Digite um número/],
+  ['Período de revisão', '3651', /Use no máximo 3650 dias/],
+  ['Limite de cobertura', '3651', /Use no máximo 3650 dias/],
 ] as const
 
 test('limites do backend', async ({ page }) => {
@@ -138,6 +140,111 @@ test('campanha: campos obrigatórios e fim depois do início', async ({ page }) 
     )
   }
   expect(enviados).toEqual([])
+})
+
+const FORA_DO_PERIODO = /Use uma data entre 01\/01\/2000 e 31\/12\/2100/
+const muitas = (quantas: number) =>
+  Array.from({ length: quantas }, (_, i) => ({
+    nome: `C${i + 1}`,
+    inicio: '2026-11-20',
+    fim: '2026-11-30',
+  }))
+
+test('os valores máximos são aceitos', async ({ page }) => {
+  const enviados = await simularParametros(page)
+  await page.goto('/parametros')
+  await preencher(page, { 'Limite de cobertura': '3650', 'Período de revisão': '3.650' })
+  await adicionarCampanha(page, 1, 'x'.repeat(200), '2000-01-01', '2100-12-31')
+  await salvar(page).click()
+  await expect(page.getByText(salvos)).toBeVisible()
+  expect(enviados[0]).toMatchObject({
+    limite_cobertura_dias: 3650,
+    periodo_revisao_dias: 3650,
+    campanhas: [{ nome: 'x'.repeat(200), inicio: '2000-01-01', fim: '2100-12-31' }],
+  })
+})
+
+test('datas e nome de campanha fora do limite não são enviados', async ({ page }) => {
+  const enviados = await simularParametros(page, gravados())
+  await page.goto('/parametros')
+  await adicionarCampanha(page, 1, 'x'.repeat(201), '1999-12-31', '2101-01-01')
+  await salvar(page).click()
+
+  const c = campanha(page, 1)
+  await expect(c.getByLabel('Nome')).toHaveAccessibleDescription(/no máximo 200 caracteres/)
+  await expect(c.getByLabel('Início')).toHaveAccessibleDescription(FORA_DO_PERIODO)
+  await expect(c.getByLabel('Fim')).toHaveAccessibleDescription(FORA_DO_PERIODO)
+  expect(enviados).toEqual([])
+})
+
+test('com 50 campanhas não dá para adicionar outra', async ({ page }) => {
+  await simularParametros(page, gravados({ campanhas: muitas(49) }))
+  await page.goto('/parametros')
+  const adicionar = page.getByRole('button', { name: 'Adicionar campanha' })
+  await adicionar.click()
+  await expect(adicionar).toBeDisabled()
+  await expect(page.getByText('Limite de 50 campanhas.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Remover campanha 50', exact: true }).click()
+  await expect(adicionar).toBeEnabled()
+  await expect(adicionar).toBeFocused()
+})
+
+test.describe('valor gravado antes dos limites', () => {
+  test('abre com os erros à mostra e pode ser corrigido', async ({ page }) => {
+    const enviados = await simularParametros(
+      page,
+      gravados({
+        limite_cobertura_dias: 2147483647,
+        periodo_revisao_dias: 100000,
+        campanhas: [{ nome: 'y'.repeat(300), inicio: '0001-01-01', fim: '9999-12-31' }],
+      }),
+    )
+    await page.goto('/parametros')
+    const c = campanha(page, 1)
+    await expect(campo(page, 'Limite de cobertura')).toHaveValue('2.147.483.647')
+    await expect(campo(page, 'Período de revisão')).toHaveValue('100.000')
+    await expect(c.getByLabel('Início')).toHaveValue('0001-01-01')
+    await expect(c.getByLabel('Fim')).toHaveValue('9999-12-31')
+    for (const rotulo of ['Limite de cobertura', 'Período de revisão']) {
+      await expect(campo(page, rotulo)).toHaveAccessibleDescription(/Use no máximo 3650 dias/)
+    }
+    await expect(c.getByLabel('Nome')).toHaveAccessibleDescription(/200 caracteres/)
+    await expect(c.getByLabel('Início')).toHaveAccessibleDescription(FORA_DO_PERIODO)
+    await expect(c.getByLabel('Fim')).toHaveAccessibleDescription(FORA_DO_PERIODO)
+
+    await salvar(page).click()
+    await expect(campo(page, 'Limite de cobertura')).toBeFocused()
+    expect(enviados).toEqual([])
+
+    await campo(page, 'Limite de cobertura').fill('120')
+    await campo(page, 'Período de revisão').fill('14')
+    await c.getByLabel('Nome').fill('Corrigida')
+    await c.getByLabel('Início').fill('2026-11-20')
+    await c.getByLabel('Fim').fill('2026-11-30')
+    await salvar(page).click()
+    await expect(page.getByText(salvos)).toBeVisible()
+    expect(enviados).toEqual([
+      { ...parametros, campanhas: [{ nome: 'Corrigida', inicio: '2026-11-20', fim: '2026-11-30' }] },
+    ])
+  })
+
+  test('mais de 50 campanhas: avisa quantas remover', async ({ page }) => {
+    const enviados = await simularParametros(page, gravados({ campanhas: muitas(52) }))
+    await page.goto('/parametros')
+    const aviso = page.getByText('Há 52 campanhas e o máximo é 50. Remova 2 para salvar.')
+    await expect(aviso).toBeVisible()
+    await salvar(page).click()
+    expect(enviados).toEqual([])
+
+    await page.getByRole('button', { name: 'Remover campanha 52', exact: true }).click()
+    await page.getByRole('button', { name: 'Remover campanha 51', exact: true }).click()
+    await expect(page.getByText('Há 50 campanhas')).toBeHidden()
+    await expect(page.getByText('Limite de 50 campanhas.')).toBeFocused()
+    await salvar(page).click()
+    await expect(page.getByText(salvos)).toBeVisible()
+    expect(enviados[0]!.campanhas).toHaveLength(50)
+  })
 })
 
 test('422 aparece no campo certo, inclusive em uma campanha', async ({ page }) => {

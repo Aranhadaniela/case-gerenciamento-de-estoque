@@ -3,7 +3,15 @@ import { nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AvisoErro from '@/componentes/AvisoErro.vue'
 import CampoFormulario from '@/componentes/CampoFormulario.vue'
-import { chaveCampanha, REGRAS, type Campo } from '@/composables/formularioParametros'
+import {
+  chaveCampanha,
+  ERRO_DA_LISTA,
+  MAX_CAMPANHAS,
+  PRIMEIRA_DATA,
+  REGRAS,
+  ULTIMA_DATA,
+  type Campo,
+} from '@/composables/formularioParametros'
 import { useParametros } from '@/composables/useParametros'
 import { useSaidaSemSalvar } from '@/composables/useSaidaSemSalvar'
 import { useSituacao } from '@/composables/useSituacao'
@@ -83,7 +91,7 @@ async function aoSalvar() {
   await nextTick()
   if (desfecho === 'salvo') resultado.value?.focus()
   else if (desfecho === 'invalido') {
-    pagina.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    pagina.value?.querySelector<HTMLElement>('[aria-invalid="true"], .erro-lista')?.focus()
   } else if (desfecho === 'falhou') falha.value?.focus()
 }
 
@@ -96,7 +104,8 @@ async function aoAdicionar() {
 async function aoRemover(id: number) {
   removerCampanha(id)
   await nextTick()
-  pagina.value?.querySelector<HTMLElement>('.adicionar')?.focus()
+  // Ainda no limite, o botão de adicionar está desligado: o foco vai para o aviso.
+  pagina.value?.querySelector<HTMLElement>('.adicionar:not(:disabled), .erro-lista, .limite')?.focus()
 }
 </script>
 
@@ -167,6 +176,9 @@ async function aoRemover(id: number) {
       <fieldset class="cartao" :disabled="salvando">
         <legend>Campanhas</legend>
         <p v-if="!formulario.campanhas.length" class="explicacao">Nenhuma campanha.</p>
+        <p v-if="erroDe(ERRO_DA_LISTA)" class="aviso erro-lista" tabindex="-1">
+          <strong>Erro:</strong> {{ erroDe(ERRO_DA_LISTA) }}
+        </p>
         <fieldset v-for="(campanha, i) in formulario.campanhas" :key="campanha.id" class="campanha">
           <legend>Campanha {{ i + 1 }}</legend>
           <div class="grade">
@@ -177,6 +189,8 @@ async function aoRemover(id: number) {
               :tipo="parte === 'nome' ? 'text' : 'date'"
               :rotulo="ROTULOS[parte]"
               :erro="erroDe(chaveCampanha(campanha.id, parte))"
+              :min="parte === 'nome' ? undefined : PRIMEIRA_DATA"
+              :max="parte === 'nome' ? undefined : ULTIMA_DATA"
               @digitar="aoDigitarNaCampanha(campanha.id, parte)"
               @sair="aoSair(chaveCampanha(campanha.id, parte))"
             />
@@ -190,9 +204,21 @@ async function aoRemover(id: number) {
             Remover
           </button>
         </fieldset>
-        <button type="button" class="secundario adicionar" @click="aoAdicionar">
+        <button
+          type="button"
+          class="secundario adicionar"
+          :disabled="formulario.campanhas.length >= MAX_CAMPANHAS"
+          @click="aoAdicionar"
+        >
           Adicionar campanha
         </button>
+        <p
+          v-if="formulario.campanhas.length === MAX_CAMPANHAS"
+          class="explicacao limite"
+          tabindex="-1"
+        >
+          Limite de {{ MAX_CAMPANHAS }} campanhas. Remova uma para adicionar outra.
+        </p>
       </fieldset>
 
       <p v-if="mudou" class="pendente">Há mudanças não salvas.</p>
