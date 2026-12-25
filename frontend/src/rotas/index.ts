@@ -3,6 +3,7 @@ import { useSituacao } from '@/composables/useSituacao'
 import Arquivos from '@/paginas/Arquivos.vue'
 import Compras from '@/paginas/Compras.vue'
 import FichaSku from '@/paginas/FichaSku.vue'
+import EstoqueParado from '@/paginas/EstoqueParado.vue'
 import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
@@ -13,7 +14,6 @@ declare module 'vue-router' {
   interface RouteMeta {
     titulo: string
     grupo?: 'Decidir' | 'Configurar' // grupo no menu; as de Decidir exigem dados e parâmetros
-    menu?: string // tela fora do menu: qual item fica marcado
   }
 }
 
@@ -27,7 +27,7 @@ export const telas = [
   { ...decidir('/', 'Visão geral'), component: VisaoGeral },
   decidir('/preparar-pedidos', 'Preparar pedidos'),
   { ...decidir('/compras', 'Compras'), component: Compras },
-  decidir('/estoque-parado', 'Estoque parado'),
+  { ...decidir('/estoque-parado', 'Estoque parado'), component: EstoqueParado },
   decidir('/ruptura', 'Ruptura'),
   decidir('/simulador', 'Simulador'),
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
@@ -42,11 +42,18 @@ const rotas = createRouter({
       path: '/skus/:sku',
       name: 'ficha',
       component: FichaSku,
-      meta: { titulo: 'Ficha do produto', grupo: 'Decidir', menu: '/compras' },
+      meta: { titulo: 'Ficha do produto', grupo: 'Decidir' },
     },
     { path: '/:caminho(.*)*', component: NaoEncontrada, meta: { titulo: 'Página não encontrada' } },
   ],
 })
+
+/** A ficha se abre de mais de uma tela: `?de=` diz para qual voltar. */
+export function origemDaFicha(consulta: RouteLocationNormalized['query']) {
+  return consulta.de === 'estoque-parado'
+    ? { caminho: '/estoque-parado', nome: 'Estoque parado' }
+    : { caminho: '/compras', nome: 'Compras' }
+}
 
 /** Para onde levar quem não pode ver a rota. null = pode ficar. */
 export function desvio(rota: RouteLocationNormalized, situacao: Situacao | null): string | null {

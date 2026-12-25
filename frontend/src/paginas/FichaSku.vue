@@ -9,6 +9,7 @@ import SituacaoDoProduto from '@/componentes/SituacaoDoProduto.vue'
 import SugestoesDoProduto from '@/componentes/SugestoesDoProduto.vue'
 import { resumoDaSerie } from '@/composables/serieDoGrafico'
 import { useConsulta } from '@/composables/useConsulta'
+import { origemDaFicha } from '@/rotas'
 
 const rota = useRoute()
 const roteador = useRouter()
@@ -34,10 +35,11 @@ function escolher(novo: Periodo) {
   void roteador.replace({ query: { ...rota.query, periodo: novo === '90d' ? undefined : novo } })
 }
 
-// A aba e as linhas de Compras vieram no endereço: voltam com o link.
+// A aba e as linhas da tela de origem vieram no endereço: voltam com o link.
+const origem = computed(() => origemDaFicha(rota.query))
 const voltar = computed(() => ({
-  path: '/compras',
-  query: { ...rota.query, periodo: undefined },
+  path: origem.value.caminho,
+  query: { ...rota.query, periodo: undefined, de: undefined },
 }))
 
 // A API não aceita "/" no código: o endereço deixa de ser o de um produto.
@@ -47,14 +49,14 @@ const naoExiste = computed(() => erro.value?.codigo === 'sku_nao_encontrado')
 
 <template>
   <div ref="pagina">
-    <p><RouterLink :to="voltar">Voltar para Compras</RouterLink></p>
+    <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
 
     <template v-if="!dados && (naoExiste || (comBarra && erro?.codigo === 'nao_encontrado'))">
       <h1 tabindex="-1">
         {{ naoExiste ? 'Não encontramos este produto' : 'Não é possível abrir este produto' }}
       </h1>
       <p v-if="!naoExiste">O servidor ainda não aceita códigos com barra ("/") na ficha.</p>
-      <RouterLink class="botao" to="/compras">Ir para Compras</RouterLink>
+      <RouterLink class="botao" :to="origem.caminho">Ir para {{ origem.nome }}</RouterLink>
     </template>
 
     <template v-else-if="!dados">
