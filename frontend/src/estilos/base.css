@@ -228,3 +228,13 @@ ul.aviso {
     font-weight: 500;
   }
 }
+
+/* Marca o que foi escrito pela IA. */
+.ia {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

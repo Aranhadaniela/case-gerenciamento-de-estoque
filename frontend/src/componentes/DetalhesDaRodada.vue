@@ -1,0 +1,87 @@
+<!-- O que vem depois dos pedidos: compras seguradas, nível recomendado e os passos do agente. -->
+<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { formatarData, formatarNumero, formatarReais } from '@/composables/formatos'
+import { textoDaFerramenta, textoDasSeguradas } from '@/composables/textosDoAgente'
+import { nomeDosNiveis } from '@/composables/textosDoSimulador'
+import type { NiveisServico, RodadaDoAgente } from '@/tipos/api'
+
+defineProps<{ rodada: RodadaDoAgente }>()
+</script>
+
+<template>
+  <section v-if="rodada.status === 'concluida'" class="cartao" aria-labelledby="titulo-nivel">
+    <h2 id="titulo-nivel">Nível de serviço recomendado pelo agente</h2>
+    <template v-if="rodada.recomendacao">
+      <p><strong>{{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}</strong></p>
+      <p v-if="rodada.recomendacao.em_uso">Era o nível em uso na hora da preparação.</p>
+      <p><span class="ia">Texto da IA</span></p>
+      <p class="livre">{{ rodada.recomendacao.justificativa }}</p>
+      <p>
+        Isto não muda nada sozinho. O Simulador usa só o maior ganho estimado; o agente é uma IA que
+        vê os mesmos cenários, com o efeito nas compras, e pode recomendar outro.
+      </p>
+    </template>
+    <p v-else>O agente não recomendou um nível de serviço nesta preparação.</p>
+    <RouterLink to="/simulador">Comparar no Simulador</RouterLink>
+  </section>
+
+  <details v-if="rodada.seguradas.length" class="cartao">
+    <summary>{{ textoDasSeguradas(rodada.seguradas.length) }}</summary>
+    <ul class="seguradas">
+      <li v-for="s in rodada.seguradas" :key="s.id">
+        <dl class="dados">
+          <div>
+            <dt>Produto</dt>
+            <dd>
+              <RouterLink
+                :to="{ name: 'ficha', params: { sku: s.sku }, query: { de: 'preparar-pedidos' } }"
+              >
+                {{ s.sku }}
+              </RouterLink>
+            </dd>
+          </div>
+          <div><dt>Fornecedor</dt><dd>{{ s.fornecedor }}</dd></div>
+          <div><dt>Valor</dt><dd>{{ formatarReais(s.valor) }}</dd></div>
+          <div><dt>Data limite</dt><dd>{{ formatarData(s.data_limite) }}</dd></div>
+        </dl>
+        <p class="livre"><span class="ia">Texto da IA</span> {{ s.motivo }}</p>
+      </li>
+    </ul>
+  </details>
+
+  <details class="cartao">
+    <summary>Como o agente chegou aqui</summary>
+    <p>
+      Modelo: {{ rodada.modelo }}. Chamadas ao modelo: {{ formatarNumero(rodada.chamadas) }}.
+    </p>
+    <ol>
+      <li v-for="(passo, i) in rodada.passos" :key="i" class="livre">
+        <strong>{{ textoDaFerramenta(passo.ferramenta) }}</strong><template v-if="!passo.ok">
+          (não deu certo)</template
+        >: {{ passo.resumo }}
+      </li>
+    </ol>
+  </details>
+</template>
+
+<style scoped>
+h2 {
+  margin-top: 0;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.seguradas {
+  padding: 0;
+  list-style: none;
+}
+
+p,
+li {
+  overflow-wrap: anywhere;
+}
+</style>

@@ -1,12 +1,13 @@
+import type { Component } from 'vue'
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useSituacao } from '@/composables/useSituacao'
 import Arquivos from '@/paginas/Arquivos.vue'
 import Compras from '@/paginas/Compras.vue'
 import FichaSku from '@/paginas/FichaSku.vue'
 import EstoqueParado from '@/paginas/EstoqueParado.vue'
-import EmConstrucao from '@/paginas/EmConstrucao.vue'
 import NaoEncontrada from '@/paginas/NaoEncontrada.vue'
 import Parametros from '@/paginas/Parametros.vue'
+import PrepararPedidos from '@/paginas/PrepararPedidos.vue'
 import Ruptura from '@/paginas/Ruptura.vue'
 import Simulador from '@/paginas/Simulador.vue'
 import VisaoGeral from '@/paginas/VisaoGeral.vue'
@@ -19,19 +20,19 @@ declare module 'vue-router' {
   }
 }
 
-const decidir = (path: string, titulo: string) => ({
+const decidir = (path: string, titulo: string, component: Component) => ({
   path,
-  component: EmConstrucao,
+  component,
   meta: { titulo, grupo: 'Decidir' as const },
 })
 
 export const telas = [
-  { ...decidir('/', 'Visão geral'), component: VisaoGeral },
-  decidir('/preparar-pedidos', 'Preparar pedidos'),
-  { ...decidir('/compras', 'Compras'), component: Compras },
-  { ...decidir('/estoque-parado', 'Estoque parado'), component: EstoqueParado },
-  { ...decidir('/ruptura', 'Ruptura'), component: Ruptura },
-  { ...decidir('/simulador', 'Simulador'), component: Simulador },
+  decidir('/', 'Visão geral', VisaoGeral),
+  decidir('/preparar-pedidos', 'Preparar pedidos', PrepararPedidos),
+  decidir('/compras', 'Compras', Compras),
+  decidir('/estoque-parado', 'Estoque parado', EstoqueParado),
+  decidir('/ruptura', 'Ruptura', Ruptura),
+  decidir('/simulador', 'Simulador', Simulador),
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
   { path: '/parametros', component: Parametros, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
 ]
@@ -63,6 +64,9 @@ export function origemDaFicha(consulta: RouteLocationNormalized['query']) {
       nome: 'Ruptura',
       consulta: periodo_de_origem ? { ...resto, periodo: periodo_de_origem } : resto,
     }
+  }
+  if (de === 'preparar-pedidos') {
+    return { caminho: '/preparar-pedidos', nome: 'Preparar pedidos', consulta: resto }
   }
   if (de === 'estoque-parado') {
     return { caminho: '/estoque-parado', nome: 'Estoque parado', consulta: resto }
