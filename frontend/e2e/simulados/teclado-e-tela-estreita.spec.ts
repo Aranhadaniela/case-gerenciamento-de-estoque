@@ -12,6 +12,7 @@ import {
   vazia,
 } from '../apoio/simular'
 import { enviar, escolher, irAte, sobraLateral } from '../apoio/tela'
+import type { Page } from '@playwright/test'
 
 test('só com o teclado: escolher, enviar e confirmar a exclusão', async ({ page }) => {
   await simularSituacao(page, vazia)
@@ -43,6 +44,44 @@ test('só com o teclado: escolher, enviar e confirmar a exclusão', async ({ pag
   await irAte(page, page.getByRole('button', { name: 'Sim, apagar tudo' }), 'Shift+Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Seus dados foram apagados.')).toBeVisible()
+})
+
+/** Arquivos com o conteúdo esticado, para a página ter o que rolar. */
+async function abrirPaginaLonga(page: Page) {
+  await simularSituacao(page, { ...comDados, tem_parametros: true })
+  await page.goto('/arquivos')
+  await expect(page.getByRole('button', { name: 'Substituir arquivos' })).toBeVisible()
+  await page.addStyleTag({ content: 'main { min-height: 4000px; }' })
+}
+
+const rolarAteOFim = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2000)
+}
+
+const linksDoMenu = (page: Page) => page.getByRole('navigation', { name: 'Principal' }).getByRole('link')
+
+test('computador: o menu continua visível ao rolar uma página longa', async ({ page }) => {
+  await abrirPaginaLonga(page)
+  await rolarAteOFim(page)
+  await expect(linksDoMenu(page)).toHaveCount(8)
+  for (const link of await linksDoMenu(page).all()) await expect(link).toBeInViewport({ ratio: 1 })
+})
+
+test.describe('janela baixa', () => {
+  test.use({ viewport: { width: 1000, height: 300 } })
+
+  test('o menu tem rolagem própria até o último link', async ({ page }) => {
+    await abrirPaginaLonga(page)
+    await rolarAteOFim(page)
+    const antes = await page.evaluate(() => window.scrollY)
+    const ultimo = linksDoMenu(page).last()
+    await expect(ultimo).not.toBeInViewport()
+    await linksDoMenu(page).first().hover()
+    await page.mouse.wheel(0, 1000)
+    await expect(ultimo).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => window.scrollY)).toBe(antes)
+  })
 })
 
 test.describe('tela de 360px', () => {

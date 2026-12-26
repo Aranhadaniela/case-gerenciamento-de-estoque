@@ -166,6 +166,17 @@ a.item.marcado {
   color: #bdbdbd;
 }
 
+/* No computador o menu fica parado enquanto a página rola; em janela baixa, ele rola sozinho. */
+@media not all and (max-width: 48rem) {
+  .menu {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
 @media (max-width: 48rem) {
   .menu {
     padding: 0.75rem;
