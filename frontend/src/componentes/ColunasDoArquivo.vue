@@ -13,6 +13,9 @@ const arquivo = computed(() => ARQUIVOS.find((a) => a.nome === props.nome))
     <details>
       <summary>Ver colunas</summary>
       <p>{{ arquivo.colunas }}</p>
+      <ul v-if="arquivo.formatos.length" :aria-label="`Formatos de ${arquivo.nome}`">
+        <li v-for="formato in arquivo.formatos" :key="formato">{{ formato }}</li>
+      </ul>
     </details>
   </div>
 </template>
@@ -26,6 +29,11 @@ const arquivo = computed(() => ARQUIVOS.find((a) => a.nome === props.nome))
 
 p {
   margin: 0;
+}
+
+ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
 }
 
 summary {

@@ -8,7 +8,7 @@ import InicioDoApp from '@/componentes/InicioDoApp.vue'
 import PrimeirosPassos from '@/componentes/PrimeirosPassos.vue'
 import ResumoCarga from '@/componentes/ResumoCarga.vue'
 import SelecaoArquivos from '@/componentes/SelecaoArquivos.vue'
-import { ARQUIVOS } from '@/api/dados'
+import { ARQUIVOS, ENDERECO_DOS_EXEMPLOS } from '@/api/dados'
 import { useDemonstracao } from '@/composables/useDemonstracao'
 import { mensagemDoEnvio, useEnvio } from '@/composables/useEnvio'
 import { useSituacao } from '@/composables/useSituacao'
@@ -153,6 +153,11 @@ function substituir() {
       <template v-if="situacao.demonstracao">
         Os parâmetros são os de exemplo: confira depois de enviar.
       </template>
+    </p>
+
+    <p>
+      <a :href="ENDERECO_DOS_EXEMPLOS" download>Baixar arquivos de exemplo</a>: um zip com dados
+      fictícios, que serve de modelo.
     </p>
 
     <ErrosArquivos v-if="relatorio" :arquivos="relatorio" />

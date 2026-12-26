@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import obter_configuracoes
@@ -74,6 +75,13 @@ def carregar_demonstracao(sessao: Session = Depends(obter_sessao), visitante: Vi
     if not resultado.ok:  # só com o zip estragado
         raise RuntimeError("Os dados de demonstração não passaram na validação.")
     return resultado.registro
+
+
+@roteador.get("/dados/exemplo", summary="Baixar os arquivos de exemplo", response_class=FileResponse,
+              responses={200: {"content": {"application/zip": {}}}})
+def baixar_exemplo():
+    """O mesmo zip da demonstração: os 5 CSVs fictícios, que servem de modelo, e o LEIA-ME."""
+    return FileResponse(exemplo.caminho_do_zip(), media_type="application/zip", filename=exemplo.NOME_DO_ZIP)
 
 
 def _sem_arquivo(a: dict) -> dict:

@@ -131,3 +131,11 @@ def test_limite_de_espacos_vale_para_a_demonstracao(cliente, motor_teste):
 def test_origem_de_fora_e_recusada(cliente):
     r = cliente.post("/api/dados/exemplo", headers={"Origin": "https://outro.exemplo"})
     assert r.status_code == 403
+
+
+def test_baixar_entrega_o_mesmo_zip_sem_criar_nada(cliente, motor_teste):
+    r = cliente.get("/api/dados/exemplo")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="dados_ficticios.zip"' in r.headers["content-disposition"]
+    assert r.content == exemplo.caminho_do_zip().read_bytes()
+    assert "set-cookie" not in r.headers and contagens(motor_teste) == [0] * 6

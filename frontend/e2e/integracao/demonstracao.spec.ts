@@ -40,3 +40,10 @@ test('demonstração: do zero até a Visão geral, com a faixa em todas as telas
   await page.getByRole('button', { name: 'Salvar parâmetros' }).click()
   await expect(page.getByText('Os parâmetros ainda são os de exemplo.')).toBeHidden()
 })
+
+test('baixar arquivos de exemplo entrega o zip', async ({ page }) => {
+  await page.goto('/arquivos')
+  const baixando = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Baixar arquivos de exemplo' }).click()
+  expect((await baixando).suggestedFilename()).toBe('dados_ficticios.zip')
+})

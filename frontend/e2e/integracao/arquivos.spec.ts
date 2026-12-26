@@ -52,9 +52,9 @@ test('correção: data inválida, escolher só o arquivo corrigido e reenviar', 
   await expect(
     page.getByRole('heading', { name: 'vendas_diarias.csv: Com erros' }),
   ).toBeVisible()
-  const erros = page.getByRole('region', { name: 'Erros de vendas_diarias.csv' })
-  await expect(erros.getByRole('cell', { name: '2', exact: true })).toBeVisible()
-  await expect(erros.getByRole('cell', { name: 'data', exact: true })).toBeVisible()
+  const erros = page.getByRole('list', { name: 'Erros de vendas_diarias.csv' })
+  await expect(erros.getByText('data inválida em data (esperado AAAA-MM-DD)')).toBeVisible()
+  await expect(erros.getByText('Linha: 2')).toBeVisible()
   await expect(erros.getByText('Escreva a data como AAAA-MM-DD')).toBeVisible()
 
   await escolher(page, csvs.bom('vendas_diarias.csv'), 'Trocar vendas_diarias.csv')

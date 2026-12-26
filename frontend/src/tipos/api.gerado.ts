@@ -52,7 +52,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Baixar os arquivos de exemplo
+         * @description O mesmo zip da demonstração: os 5 CSVs fictícios, que servem de modelo, e o LEIA-ME.
+         */
+        get: operations["baixar_exemplo_api_dados_exemplo_get"];
         put?: never;
         /**
          * Carregar a demonstração
@@ -2075,6 +2079,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErroApi"];
+                };
+            };
+        };
+    };
+    baixar_exemplo_api_dados_exemplo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
         };
