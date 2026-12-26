@@ -1,5 +1,5 @@
 """Conexão com o PostgreSQL. Só cria o motor, as sessões e as tabelas."""
-from sqlalchemy import Engine, create_engine, func, inspect, select
+from sqlalchemy import URL, Engine, create_engine, func, inspect, make_url, select
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
@@ -7,11 +7,20 @@ class Base(DeclarativeBase):
     """Classe-mãe de todas as tabelas (ver app/modelos)."""
 
 
+def normalizar_url(url: str) -> URL:
+    """`postgresql://` e `postgres://` (o que os serviços de banco entregam) passam a usar o psycopg 3.
+    O resto da URL, inclusive o `sslmode`, fica como veio."""
+    lida = make_url("postgresql://" + url.removeprefix("postgres://") if url.startswith("postgres://") else url)
+    return lida.set(drivername="postgresql+psycopg") if lida.drivername == "postgresql" else lida
+
+
 def criar_motor(url: str | None) -> Engine:
     if not url:
         raise RuntimeError("DATABASE_URL não definida. Copie .env.example para .env e preencha.")
     # hide_parameters: valores de dados não aparecem nas mensagens de erro do SQL (nem no log).
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    # pool_pre_ping troca a conexão que caiu; pool_recycle renova as antigas antes que a rede as corte.
+    return create_engine(normalizar_url(url), pool_pre_ping=True, pool_recycle=1800,
+                         connect_args={"connect_timeout": 10}, hide_parameters=True)
 
 
 def criar_fabrica_sessoes(motor: Engine) -> sessionmaker[Session]:

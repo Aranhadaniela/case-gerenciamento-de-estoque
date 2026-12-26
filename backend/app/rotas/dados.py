@@ -7,6 +7,7 @@ from app.dependencias import obter_sessao, obter_visitante
 from app.erros_api import ArquivoGrande, ArquivosInvalidos
 from app.esquemas.base import ErroApi
 from app.esquemas.situacao import ArquivoComErros, UltimaCarga
+from app.fila import ENVIO_UNICO, NA_FILA
 from app.rotas.comum import ERRO_403
 from app.servicos import envio, espacos
 from app.servicos.espacos import Visitante
@@ -34,7 +35,7 @@ def _ler(arquivo: UploadFile | None, nome: str, limite_mb: int) -> bytes | None:
     return conteudo
 
 
-@roteador.post("/dados", summary="Enviar os 5 CSVs", response_model=UltimaCarga, responses=RESPOSTAS)
+@roteador.post("/dados", dependencies=[ENVIO_UNICO, NA_FILA], summary="Enviar os 5 CSVs", response_model=UltimaCarga, responses=RESPOSTAS)
 def enviar_dados(
     skus: UploadFile | None = File(None, description="skus.csv"),
     vendas: UploadFile | None = File(None, description="vendas_diarias.csv"),

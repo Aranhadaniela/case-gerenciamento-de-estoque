@@ -14,6 +14,8 @@ class Configuracoes(BaseSettings):
     database_url_teste: str | None = None
     frontend_url: str = "http://localhost:5173"  # único endereço aceito pelo CORS
     api_port: int = 8000
+    # Pasta das telas já montadas (o container define). Vazio, a API não serve telas: em desenvolvimento, é o Vite.
+    pasta_telas: Path | None = None
     max_upload_mb: int = 25  # por arquivo
     # Agente de IA (formato /chat/completions da OpenAI). Sem modelo e chave, o resto do app funciona.
     ia_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"

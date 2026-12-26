@@ -77,7 +77,7 @@ def situacao(cliente) -> dict:
 
 GETS = ["/api/situacao", "/api/parametros", "/api/visao-geral", "/api/compras-sugeridas",
         "/api/compras-sugeridas/planilha", "/api/rupturas", "/api/estoque-parado", "/api/skus", "/api/skus/{sku}",
-        "/api/simulador", "/api/agente/rodadas/ultima", "/api/agente/rascunhos/{rascunho_id}/mensagem"]
+        "/api/simulador", "/api/agente/rodadas/ultima", "/api/agente/rascunhos/{rascunho_id}/mensagem", "/api/saude"]
 
 
 def _corpo_de_parametros(_):

@@ -15,6 +15,7 @@ from app.agente.execucao import executar
 from app.agente.mensagem import montar_mensagem
 from app.banco import TRAVA_USO_IA, travar_transacao
 from app.config import Configuracoes
+from app.fila import calculando
 from app.modelos import ItemRascunhoModelo, RascunhoPedidoModelo, RodadaAgenteModelo
 from app.repositorios import acoes_repo, agente_repo, espaco_repo
 from app.servicos import espacos
@@ -48,7 +49,8 @@ def _conferir_limites(sessao: Session, espaco_id: int, cfg: Configuracoes) -> No
 def rodar(sessao: Session, visitante: Visitante, cliente: ClienteIA, confirmado: bool) -> dict:
     """Tudo o que pode recusar o pedido é conferido antes de qualquer chamada. Sem dados, para aqui:
     por isso, daqui em diante o espaço existe."""
-    carregar_entradas(sessao, visitante.escopo)
+    with calculando():
+        carregar_entradas(sessao, visitante.escopo)
     _conferir_envio_a_ia(visitante.cfg, confirmado)
     cliente.verificar()
     _conferir_limites(sessao, visitante.id, visitante.cfg)
@@ -59,12 +61,13 @@ def rodar(sessao: Session, visitante: Visitante, cliente: ClienteIA, confirmado:
 
 
 def _rodar_com_a_marca(sessao: Session, visitante: Visitante, cliente: ClienteIA, dono: str) -> None:
-    escopo = visitante.materializar(sessao)  # o conjunto em uso, lido agora
-    tabelas, parametros = carregar_entradas(sessao, escopo)
-    assinatura = assinar(tabelas, parametros)
-    contexto = Contexto(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id),
-                        agente_repo.ids_aprovados(sessao, escopo.espaco_id, assinatura))
-    sessao.commit()  # daqui até a gravação não há transação aberta
+    with calculando():  # a vez vem antes da trava que materializar() toma no banco
+        escopo = visitante.materializar(sessao)  # o conjunto em uso, lido agora
+        tabelas, parametros = carregar_entradas(sessao, escopo)
+        assinatura = assinar(tabelas, parametros)
+        contexto = Contexto(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id),
+                            agente_repo.ids_aprovados(sessao, escopo.espaco_id, assinatura))
+        sessao.commit()  # daqui até a gravação não há transação aberta
     contada = False
 
     def antes_de_chamar():
@@ -80,8 +83,9 @@ def _rodar_com_a_marca(sessao: Session, visitante: Visitante, cliente: ClienteIA
 
     iniciada_em, relogio = datetime.now().replace(microsecond=0), time.monotonic()
     resultado = executar(contexto, cliente, antes_de_chamar=antes_de_chamar)
-    _gravar(sessao, visitante, dono, assinatura, contexto, resultado, cliente.modelo, iniciada_em,
-            round(time.monotonic() - relogio, 2))
+    duracao = round(time.monotonic() - relogio, 2)
+    with calculando():
+        _gravar(sessao, visitante, dono, assinatura, contexto, resultado, cliente.modelo, iniciada_em, duracao)
 
 
 def _renovar(sessao: Session, espaco_id: int, dono: str) -> None:
