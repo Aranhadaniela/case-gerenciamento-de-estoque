@@ -60,7 +60,7 @@ test('cenários da API; aplicar um nível muda só nivel_servico e recalcula Com
   const nome = (await botao.getAttribute('aria-label'))!.replace('Usar este nível: ', '')
   const nivel = Number(nome.match(/^(\d+)%/)![1]) / 100
   await botao.click()
-  await page.getByRole('button', { name: 'Confirmar' }).click()
+  await page.getByRole('button', { name: 'Aplicar e recalcular' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Nível salvo' })).toContainText(`Nível salvo: ${nome}.`, { timeout: 30_000 })
 
   const depois = await naApi<ParametrosResposta>(page, '/api/parametros')

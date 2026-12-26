@@ -54,7 +54,8 @@ def mostrar_resultado(r: dict, contexto: Contexto) -> None:
             print(f"O Simulador indica {nome_dos_niveis(x['niveis_do_simulador'])}, pelo maior ganho líquido.")
         for linha in x["comparacao_com_o_simulador"]:
             print(f"  (app) {linha}")
-        print(f"Opinião da IA: {x['justificativa']}")
+        autor = "(app)" if x["justificativa_do_app"] else "Opinião da IA:"
+        print(f"{autor} {x['justificativa']}")
 
 
 def principal(argv: list[str]) -> int:

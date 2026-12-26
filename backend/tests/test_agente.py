@@ -103,7 +103,7 @@ def test_rodada_completa_com_todas_as_ferramentas(contexto):
          chamada("ver_pedidos_em_aberto", _id="p2", filtro="itens_parados"),
          chamada("listar_estoque_parado", limite=3), chamada("comparar_niveis_servico")],
         [rascunho("F01", [AGORA, proxima]), chamada("segurar_sugestao", id=fora, motivo="Fora do orçamento."),
-         chamada("recomendar_nivel", cenario="por_classe", justificativa="Preserva o caixa sem aumentar a falta."), concluir()])
+         chamada("recomendar_nivel", cenario="nivel_em_uso", justificativa="Preserva o caixa sem aumentar a falta."), concluir()])
     assert r["status"] == "concluida" and r["chamadas"] == 2 and all(p["ok"] for p in r["passos"])
     (d,) = r["rascunhos"]
     normal, antecipada = d["itens"]
@@ -251,11 +251,12 @@ def test_porque_precisa_falar_de_caixa_e_de_falta(contexto, porque):
     assert "caixa" in erros_de(falso, 2) and "faltar produto" in erros_de(falso, 2) and r["status"] == "concluida"
 
 
-@pytest.mark.parametrize("cenario,manter,passo", [("por_classe", True, "Manter o atual."),
+@pytest.mark.parametrize("cenario,manter,passo", [("nivel_em_uso", True, "Manter o atual."),
                                                   ("uniforme_0.99", False, "Cenário uniforme_0.99 recomendado.")])
 def test_manter_o_atual_ou_recomendar_outro(contexto, cenario, manter, passo):
     r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(cenario), concluir()])
-    assert r["recomendacao"]["cenario"] == cenario and r["recomendacao"]["em_uso"] is manter
+    gravado = "por_classe" if manter else cenario  # o id da API não muda
+    assert r["recomendacao"]["cenario"] == gravado and r["recomendacao"]["em_uso"] is manter
     assert passo in [p["resumo"] for p in r["passos"]]
 
 
@@ -373,7 +374,7 @@ def test_o_agente_recebe_o_cenario_do_simulador_e_o_criterio(contexto):
 
 
 @pytest.mark.parametrize("cenario,do_simulador", [("uniforme_0.99", None),
-                                                  ("por_classe", {"A": 0.99, "B": 0.99, "C": 0.99}),
+                                                  ("nivel_em_uso", {"A": 0.99, "B": 0.99, "C": 0.99}),
                                                   ("uniforme_0.95", {"A": 0.99, "B": 0.99, "C": 0.99})])
 def test_posicao_guarda_o_que_o_simulador_indica_so_quando_difere(contexto, cenario, do_simulador):
     r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(cenario), concluir()])
