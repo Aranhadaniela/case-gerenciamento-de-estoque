@@ -27,11 +27,13 @@ test('totais e itens da API; decidir vale na Visão geral e na ficha; voltar a p
   await expect(page.getByText('Parâmetros salvos.')).toBeVisible()
 
   const antes = await naApi<EstoqueParado>(page, '/api/estoque-parado')
+  const semDecisao = await naApi<EstoqueParado>(page, '/api/estoque-parado?decisao=para_decidir')
   const visaoAntes = await naApi<VisaoGeral>(page, '/api/visao-geral')
   await abrirTela(page)
   const main = page.getByRole('main')
   await expect(main).toContainText(
     `Capital parado: ${reais(antes.totais.capital_dos_skus_parados)}. ` +
+      `Ainda sem decisão: ${reais(semDecisao.totais_filtro.capital_dos_skus_parados)}. ` +
       `Manter custa ${reais(antes.totais.custo_anual_manter)} por ano.`,
   )
   const { para_decidir, decididos } = antes.totais.decisoes

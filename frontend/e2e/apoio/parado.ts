@@ -77,7 +77,12 @@ export async function simularParado(
   const consultas: string[] = []
   await page.route(ROTA_PARADO, (rota: Route) => {
     consultas.push(new URL(rota.request().url()).search)
-    return rota.fulfill({ json: parado(itens, mudar) })
+    const corpo = parado(itens, mudar)
+    // Com o filtro, o total é o do que ainda não tem decisão: outro valor, para a tela não trocar os dois.
+    if (rota.request().url().includes('decisao=para_decidir')) {
+      corpo.totais_filtro.capital_dos_skus_parados = 55555.55
+    }
+    return rota.fulfill({ json: corpo })
   })
   await page.route(ROTA_DECISAO, (rota: Route) => {
     const sku = decodeURIComponent(new URL(rota.request().url()).pathname.split('/').pop()!)

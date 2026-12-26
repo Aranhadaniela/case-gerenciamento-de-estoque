@@ -43,7 +43,7 @@ test('produto normal: topo, situação, menu marcado e sem sugestão', async ({ 
   await expect(situacao(page)).toContainText(
     '120 unidades em estoque, o bastante para cerca de 18 dias.',
   )
-  await expect(situacao(page)).toContainText(/Ponto de pedido\s*91,12 un/)
+  await expect(situacao(page)).toContainText(/Ponto de pedido\s*92 un/)
   await expect(situacao(page)).toContainText(/Unidades em pedidos abertos\s*36/)
   await expect(situacao(page)).toContainText(/Capital em estoque\s*R\$\s1\.200,00/)
   await expect(situacao(page)).toContainText(/Última venda\s*30\/06\/2026/)
@@ -65,7 +65,7 @@ test('parado: motivo e decisão registrada, só para leitura', async ({ page }) 
       observacao_decisao: 'Avaliar promoção',
     }),
   )
-  await expect(situacao(page)).toContainText('O estoque dura mais que o limite de cobertura.')
+  await expect(situacao(page)).toContainText('Cobertura alta: o estoque dura mais que o limite.')
   await expect(situacao(page)).toContainText('Decisão: em análise')
   await expect(situacao(page)).toContainText('Observação: Avaliar promoção')
   await expect(situacao(page)).toContainText('A decisão é tomada na tela Estoque parado.')

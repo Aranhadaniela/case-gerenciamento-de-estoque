@@ -71,8 +71,9 @@ defineEmits<{ usar: [linha: Linha] }>()
   font-weight: 600;
 }
 
+/* O mesmo tamanho dos outros botões do app. */
 button {
-  padding: 0.35rem 0.6rem;
+  font-size: 1rem;
   white-space: nowrap;
 }
 </style>

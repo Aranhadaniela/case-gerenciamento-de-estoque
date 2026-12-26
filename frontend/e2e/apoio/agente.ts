@@ -83,6 +83,11 @@ export const ROTA_MENSAGEM = (url: URL) => url.pathname.endsWith('/mensagem')
 /** `atual` pode mudar durante o teste. Devolve quantas vezes a última rodada foi consultada. */
 export async function simularUltima(page: Page, atual: () => RodadaDoAgente | null) {
   const pedidos: number[] = []
+  // Os nomes dos produtos, para os passos do agente.
+  await page.route(
+    (url) => url.pathname === '/api/skus',
+    (rota: Route) => rota.fulfill({ json: [{ sku: 'SKU-004', descricao: 'Produto Quatro' }] }),
+  )
   await page.route(ROTA_ULTIMA, (rota: Route) => {
     pedidos.push(pedidos.length + 1)
     // fulfill com json: null mandaria um corpo vazio.

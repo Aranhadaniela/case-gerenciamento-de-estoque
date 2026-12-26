@@ -1,12 +1,27 @@
 <!-- O que vem depois dos pedidos: compras seguradas, nível recomendado e os passos do agente. -->
 <script setup lang="ts">
+import { shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
+import { buscarProdutos } from '@/api/sku'
 import { formatarData, formatarNumero, formatarReais } from '@/composables/formatos'
-import { textoDaFerramenta, textoDasSeguradas } from '@/composables/textosDoAgente'
+import { textoDaFerramenta, textoDasSeguradas, textoDoPasso } from '@/composables/textosDoAgente'
 import { nomeDosNiveis } from '@/composables/textosDoSimulador'
 import type { NiveisServico, RodadaDoAgente } from '@/tipos/api'
 
 defineProps<{ rodada: RodadaDoAgente }>()
+
+// Os nomes dos produtos, buscados só quando os passos são abertos. Sem eles, ficam os códigos.
+const nomes = shallowRef<ReadonlyMap<string, string>>(new Map())
+let buscados = false
+async function buscarNomes() {
+  if (buscados) return
+  buscados = true
+  try {
+    nomes.value = new Map((await buscarProdutos()).map((p) => [p.sku, p.descricao]))
+  } catch {
+    buscados = false // abrir de novo tenta outra vez
+  }
+}
 </script>
 
 <template>
@@ -41,16 +56,16 @@ defineProps<{ rodada: RodadaDoAgente }>()
               </RouterLink>
             </dd>
           </div>
-          <div><dt>Fornecedor</dt><dd>{{ s.fornecedor }}</dd></div>
+          <div><dt>Comprado de</dt><dd>Fornecedor {{ s.fornecedor }}</dd></div>
           <div><dt>Valor</dt><dd>{{ formatarReais(s.valor) }}</dd></div>
-          <div><dt>Data limite</dt><dd>{{ formatarData(s.data_limite) }}</dd></div>
+          <div><dt>Pedir até</dt><dd>{{ formatarData(s.data_limite) }}</dd></div>
         </dl>
         <p class="livre"><span class="ia">Texto da IA</span> {{ s.motivo }}</p>
       </li>
     </ul>
   </details>
 
-  <details class="cartao">
+  <details class="cartao" @toggle="buscarNomes">
     <summary>Como o agente chegou aqui</summary>
     <p>
       Modelo: {{ rodada.modelo }}. Chamadas ao modelo: {{ formatarNumero(rodada.chamadas) }}.
@@ -59,7 +74,7 @@ defineProps<{ rodada: RodadaDoAgente }>()
       <li v-for="(passo, i) in rodada.passos" :key="i" class="livre">
         <strong>{{ textoDaFerramenta(passo.ferramenta) }}</strong><template v-if="!passo.ok">
           (não deu certo)</template
-        >: {{ passo.resumo }}
+        >: {{ textoDoPasso(passo.resumo, nomes) }}
       </li>
     </ol>
   </details>

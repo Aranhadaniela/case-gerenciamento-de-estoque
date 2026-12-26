@@ -33,4 +33,16 @@ button[aria-pressed='true'] {
   background: var(--cor-menu);
   color: #fff;
 }
+
+/* Em telas estreitas os dois cabem lado a lado. */
+@media (max-width: 30rem) {
+  .botoes {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  button {
+    padding-inline: 0.75rem;
+  }
+}
 </style>

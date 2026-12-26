@@ -43,28 +43,29 @@ const naoExiste = computed(() => erro.value?.codigo === 'sku_nao_encontrado')
 
 <template>
   <div ref="pagina">
-    <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
-
     <template v-if="!dados && (naoExiste || (comBarra && erro?.codigo === 'nao_encontrado'))">
       <h1 tabindex="-1">
         {{ naoExiste ? 'Não encontramos este produto' : 'Não é possível abrir este produto' }}
       </h1>
+      <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
       <p v-if="!naoExiste">O servidor ainda não aceita códigos com barra ("/") na ficha.</p>
       <RouterLink class="botao" :to="origem.caminho">Ir para {{ origem.nome }}</RouterLink>
     </template>
 
     <template v-else-if="!dados">
       <h1 tabindex="-1">Ficha do produto</h1>
+      <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
       <EstadoConsulta :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />
     </template>
 
     <template v-else>
       <h1 tabindex="-1">{{ dados.cadastro.descricao }}</h1>
+      <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
       <dl class="dados cadastro">
         <div><dt>Código</dt><dd>{{ dados.cadastro.sku }}</dd></div>
         <div><dt>Marca</dt><dd>{{ dados.cadastro.marca }}</dd></div>
         <div><dt>Categoria</dt><dd>{{ dados.cadastro.categoria }}</dd></div>
-        <div><dt>Fornecedor</dt><dd>{{ dados.cadastro.fornecedor }}</dd></div>
+        <div><dt>Comprado de</dt><dd>Fornecedor {{ dados.cadastro.fornecedor }}</dd></div>
         <div><dt>Classe ABC</dt><dd>{{ dados.calculo.abc.classe }}</dd></div>
         <div><dt>Status</dt><dd>{{ dados.cadastro.status === 'ativo' ? 'Ativo' : 'Descontinuado' }}</dd></div>
       </dl>

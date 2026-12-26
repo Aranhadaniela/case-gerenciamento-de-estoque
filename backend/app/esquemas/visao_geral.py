@@ -24,6 +24,7 @@ class CapitalEmEstoque(Esquema):
     total: float
     partes: list[ParteCapital]  # sem sobreposição: a soma é igual ao total
     itens_novos: ItensNovos  # informação à parte: já está contado nas partes
+    skus_sem_leitura: int  # sem leitura de estoque na data de referência: fora das partes e do total
 
 
 class CapitalPorGrupo(Esquema):

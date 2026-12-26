@@ -47,7 +47,10 @@ async function copiar() {
 
 <template>
   <div>
-    <button
+    <!-- Os outros botões do pedido entram na mesma linha deste. -->
+    <div class="botoes">
+      <slot />
+      <button
       type="button"
       class="secundario"
       :aria-expanded="texto !== null"
@@ -55,7 +58,8 @@ async function copiar() {
       @click="alternar"
     >
       {{ texto === null ? 'Ver mensagem' : 'Esconder mensagem' }}
-    </button>
+      </button>
+    </div>
     <p v-if="erro" class="aviso" role="alert">{{ erro }}</p>
     <template v-if="texto !== null">
       <p :id="`${id}-lembrete`">O app não envia nada: quem manda ao fornecedor é você.</p>

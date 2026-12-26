@@ -2,6 +2,7 @@
 import type { ErroApi } from '@/api/cliente'
 import type { Rascunho } from '@/tipos/api'
 import { formatarNumero } from './formatos'
+import { porcento } from './textosDoSimulador'
 
 const SITUACOES: Record<Rascunho['status'], string> = {
   pendente: 'Para revisar',
@@ -75,3 +76,20 @@ export const textoDasSeguradas = (n: number) => `O agente segurou ${contar(n, 'c
 
 export const textoDaAntecipacao = (dias: number, custo: string) =>
   `Compra antecipada em ${contar(dias, 'dia', 'dias')}. Custo de antecipar: ${custo}.`
+
+/**
+ * O resumo de um passo com nomes no lugar dos códigos internos: "SKU-004#1" vira o nome do produto
+ * (ou só o código) e "uniforme_0.98" vira "98% para todos". `nomes`: descrição por SKU.
+ */
+export function textoDoPasso(resumo: string, nomes: ReadonlyMap<string, string>): string {
+  let texto = resumo
+    .replace(/uniforme_(\d+(?:\.\d+)?)/g, (_, nivel: string) => `${porcento(Number(nivel))} para todos`)
+    .replace(/\bpor_classe\b/g, 'nível por classe')
+  // Os códigos maiores primeiro: um pode conter outro.
+  for (const [sku, nome] of [...nomes].sort((a, b) => b[0].length - a[0].length)) {
+    texto = texto.replace(new RegExp(`${escapar(sku)}#\\d+`, 'g'), () => nome)
+  }
+  return texto.replace(/#\d+(?!\d)/g, '')
+}
+
+const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

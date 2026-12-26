@@ -48,7 +48,7 @@ const abas = computed(() =>
 )
 const VAZIAS: Record<Aba, string> = {
   para_decidir: 'Nada para decidir.',
-  decididos: 'Nenhum item decidido ainda.',
+  decididos: 'Nenhum produto decidido ainda.',
 }
 
 function limparAviso() {
@@ -146,7 +146,8 @@ async function atualizarLista() {
     <template v-else>
       <p v-if="dados.totais.skus_parados === 0" class="resumo">Nada parado no momento.</p>
       <p v-else class="resumo">
-        Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}. Manter custa
+        Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}. Ainda sem decisão:
+        {{ formatarReais(dados.capital_sem_decisao) }}. Manter custa
         {{ formatarReais(dados.totais.custo_anual_manter) }} por ano.
       </p>
 

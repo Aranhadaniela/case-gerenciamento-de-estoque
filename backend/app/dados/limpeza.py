@@ -9,17 +9,18 @@ from app.esquemas.erros import AlertaDados
 
 
 
-def _alerta(alertas, tipo, descricao, quantidade):
+def _alerta(alertas, tipo, textos, quantidade):
+    """`textos`: (para um, para vários)."""
     if quantidade > 0:
-        alertas.append(AlertaDados(tipo=tipo, descricao=descricao, quantidade=int(quantidade)))
+        alertas.append(AlertaDados(tipo=tipo, descricao=textos[0] if quantidade == 1 else textos[1], quantidade=int(quantidade)))
 
 
-def remover_duplicados_identicos(df: pd.DataFrame, tipo: str, descricao: str):
+def remover_duplicados_identicos(df: pd.DataFrame, tipo: str, textos: tuple[str, str]):
     """Remove linhas 100% iguais (ignorando o número da linha no arquivo)."""
     colunas = [c for c in df.columns if c != "_linha"]
     limpo = df.drop_duplicates(subset=colunas, keep="first")
     alertas: list[AlertaDados] = []
-    _alerta(alertas, tipo, descricao, len(df) - len(limpo))
+    _alerta(alertas, tipo, textos, len(df) - len(limpo))
     return limpo.reset_index(drop=True), alertas
 
 
@@ -32,7 +33,8 @@ def converter_compras_para_unidades(compras: pd.DataFrame):
     c.loc[em_caixa, "quantidade"] = c.loc[em_caixa, "quantidade"] * UNIDADES_POR_CAIXA
     alertas: list[AlertaDados] = []
     _alerta(alertas, "compras_em_caixa_convertidas",
-            "linhas de compra em caixa convertidas para unidades", em_caixa.sum())
+            ("linha de compra em caixa convertida para unidades",
+             "linhas de compra em caixa convertidas para unidades"), em_caixa.sum())
     return c.drop(columns=["unidade"]), alertas
 
 
@@ -41,7 +43,8 @@ def remover_estoque_negativo(estoque: pd.DataFrame):
     negativo = estoque["estoque_disponivel"] < 0
     alertas: list[AlertaDados] = []
     _alerta(alertas, "estoque_negativo_invalido",
-            "leituras de estoque negativas tratadas como inválidas", negativo.sum())
+            ("leitura de estoque negativa tratada como inválida",
+             "leituras de estoque negativas tratadas como inválidas"), negativo.sum())
     return estoque[~negativo].reset_index(drop=True), alertas
 
 
@@ -95,9 +98,11 @@ def preencher_estoque(estoque: pd.DataFrame, vendas: pd.DataFrame, compras: pd.D
                              "estoque_disponivel": np.array(linhas_saldo, dtype="int64"),
                              "origem": linhas_origem})
     alertas: list[AlertaDados] = []
-    _alerta(alertas, "dias_preenchidos", "dias sem leitura preenchidos pela conta (saldo anterior + recebido - vendido)",
+    conta = "pela conta (saldo anterior + recebido - vendido)"
+    _alerta(alertas, "dias_preenchidos", (f"dia sem leitura preenchido {conta}", f"dias sem leitura preenchidos {conta}"),
             (completo["origem"] == "calculado").sum())
-    _alerta(alertas, "dias_ajustados_para_zero", "dias em que a conta deu negativo e o saldo foi limitado a zero",
+    _alerta(alertas, "dias_ajustados_para_zero", ("dia em que a conta deu negativo e o saldo foi limitado a zero",
+                                                  "dias em que a conta deu negativo e o saldo foi limitado a zero"),
             (completo["origem"] == "ajustado").sum())
     return completo, alertas
 
@@ -109,7 +114,8 @@ def alertar_vendas_sem_saldo_anterior(vendas: pd.DataFrame, estoque_completo: pd
     sem_saldo = primeira_da_venda.isna() | (vendas["data"] < primeira_da_venda)
     alertas: list[AlertaDados] = []
     _alerta(alertas, "vendas_antes_da_primeira_leitura",
-            "linhas de venda mantidas, mas sem saldo de estoque anterior", sem_saldo.sum())
+            ("linha de venda mantida, mas sem saldo de estoque anterior",
+             "linhas de venda mantidas, mas sem saldo de estoque anterior"), sem_saldo.sum())
     return alertas
 
 
@@ -121,10 +127,12 @@ def limpar(tabelas: dict[str, pd.DataFrame]):
     data_ref = data_de_referencia(tabelas["vendas"], tabelas["estoque"])
 
     vendas, a = remover_duplicados_identicos(tabelas["vendas"], "vendas_duplicadas_removidas",
-                                             "linhas de venda idênticas removidas")
+                                             ("linha de venda idêntica removida",
+                                              "linhas de venda idênticas removidas"))
     alertas += a
     estoque, a = remover_duplicados_identicos(tabelas["estoque"], "estoque_duplicado_removido",
-                                              "linhas de estoque idênticas removidas")
+                                              ("linha de estoque idêntica removida",
+                                               "linhas de estoque idênticas removidas"))
     alertas += a
     compras, a = converter_compras_para_unidades(tabelas["compras"])
     alertas += a
@@ -133,7 +141,8 @@ def limpar(tabelas: dict[str, pd.DataFrame]):
     estoque_completo, a = preencher_estoque(estoque, vendas, compras, data_ref)
     alertas += a
     alertas += alertar_vendas_sem_saldo_anterior(vendas, estoque_completo)
-    _alerta(alertas, "skus_sem_leitura_de_estoque", "SKUs sem nenhuma leitura de estoque válida",
+    _alerta(alertas, "skus_sem_leitura_de_estoque", ("produto sem nenhuma leitura de estoque válida",
+                                                     "produtos sem nenhuma leitura de estoque válida"),
             (~skus["sku"].isin(estoque_completo["sku"])).sum())
 
     limpas = {"fornecedores": fornecedores, "skus": skus, "vendas": vendas,

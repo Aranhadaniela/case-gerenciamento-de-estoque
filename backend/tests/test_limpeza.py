@@ -1,6 +1,8 @@
 """Cada teste usa poucas linhas; os números dá para conferir à mão."""
 import pandas as pd
 
+import pytest
+
 from app.dados.limpeza import (alertar_vendas_sem_saldo_anterior, converter_compras_para_unidades,
                                data_de_referencia, limpar, preencher_estoque,
                                remover_duplicados_identicos, remover_estoque_negativo)
@@ -151,3 +153,10 @@ def test_limpar_completo_com_descontinuado_e_caixa():
     assert list(limpas["estoque"]["estoque_disponivel"]) == [1, 1 + 24 - 1]  # dia 2: 1 + 24 - 1
     assert "_linha" not in limpas["skus"].columns
     assert limpas["skus"].set_index("sku").loc["B", "status"] == "descontinuado"
+
+
+@pytest.mark.parametrize("negativas, texto", [(1, "leitura de estoque negativa tratada como inválida"),
+                                              (2, "leituras de estoque negativas tratadas como inválidas")])
+def test_ajuste_no_singular_e_no_plural(negativas, texto):
+    _, alertas = remover_estoque_negativo(df_estoque([("A", f"2026-01-0{i + 1}", -1) for i in range(negativas)]))
+    assert [a.descricao for a in alertas] == [texto]

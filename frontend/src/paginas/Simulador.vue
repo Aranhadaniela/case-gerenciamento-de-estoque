@@ -103,7 +103,12 @@ async function refazer() {
           <p v-if="recomendada.emUso">É o nível em uso: não há o que mudar.</p>
           <p v-else>
             {{ textoDoCapital(recomendada.cenario.total.diferenca_vs_em_uso.capital) }}
-            {{ textoDaMargem(recomendada.cenario.total.diferenca_vs_em_uso.margem_perdida_90d) }}
+            {{
+              textoDaMargem(
+                emUso?.cenario.total.margem_perdida_ano ?? null,
+                recomendada.cenario.total.margem_perdida_ano,
+              )
+            }}
           </p>
           <p v-if="recomendada.base">
             Nenhum dos outros cenários comparados teve ganho estimado maior.

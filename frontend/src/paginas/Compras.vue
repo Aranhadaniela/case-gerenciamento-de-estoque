@@ -87,6 +87,9 @@ async function aoBaixar() {
   align-items: center;
   gap: 0.5rem 0.75rem;
   margin-block: 1rem;
+}
+
+.planilha span {
   font-size: 0.875rem;
 }
 

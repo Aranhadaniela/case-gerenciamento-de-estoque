@@ -15,13 +15,13 @@ const texto = (mapa: Record<string, string>, codigo: string) => mapa[codigo] ?? 
 const MOTIVOS: Record<string, string> = {
   descontinuado_com_estoque: 'Descontinuado com estoque',
   sem_venda_90_dias: 'Sem venda há 90 dias ou mais',
-  cobertura_acima_do_limite: 'Estoque para mais dias que o limite',
+  cobertura_acima_do_limite: 'Cobertura alta',
 }
 export function textoDoMotivoParado(motivo: string, cobertura: number | null): string {
   const base = texto(MOTIVOS, motivo)
   if (motivo !== 'cobertura_acima_do_limite' || cobertura === null) return base
   const dias = Math.round(cobertura)
-  return `${base} (${formatarNumero(dias)} ${dias === 1 ? 'dia' : 'dias'} de cobertura)`
+  return `${base} (${formatarNumero(dias)} ${dias === 1 ? 'dia' : 'dias'})`
 }
 
 export const textoDaAcao = (acao: string) =>

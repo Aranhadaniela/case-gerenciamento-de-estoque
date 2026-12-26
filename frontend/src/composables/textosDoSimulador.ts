@@ -62,9 +62,7 @@ export function textoDoCapital(diferenca: number | null): string {
   return `Em relação ao nível em uso, ele pede ${quanto} ${lado} no estoque de segurança.`
 }
 
-export function textoDaMargem(diferenca: number | null): string {
-  if (diferenca === null) return `Quanto muda a margem perdida em 90 dias: ${SEM_CALCULO}.`
-  if (!sentido(diferenca)) return 'A margem perdida estimada em 90 dias não muda.'
-  const verbo = diferenca > 0 ? 'sobe' : 'cai'
-  return `A margem perdida estimada em 90 dias ${verbo} ${formatarReais(Math.abs(diferenca))}.`
+/** Os dois valores como a API manda: a tela não calcula a diferença. */
+export function textoDaMargem(emUso: number | null, recomendado: number | null): string {
+  return `Margem perdida estimada por ano: ${formatarReais(emUso)} no nível em uso e ${formatarReais(recomendado)} no recomendado.`
 }

@@ -28,7 +28,14 @@ function desenhar() {
   grafico?.setOption(
     {
       animation: false,
-      grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+      grid: {
+        left: 8,
+        right: 16,
+        top: 16,
+        bottom: 8,
+        outerBoundsMode: 'same',
+        outerBoundsContain: 'axisLabel',
+      },
       xAxis: { type: 'category', data: s.datas, axisLabel: { formatter: formatarData, hideOverlap: true } },
       yAxis: [
         { type: 'value', min: 0, minInterval: 1, axisLabel: { formatter: formatarNumero } },

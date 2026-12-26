@@ -43,9 +43,11 @@ async function descartar(sim: boolean) {
     <h3 :id="`${id}-titulo`" ref="titulo" tabindex="-1">
       {{ rascunho.nome_fornecedor }} ({{ rascunho.fornecedor }})
     </h3>
-    <p class="situacao">{{ textoDaSituacaoDoRascunho(rascunho.status) }}</p>
-    <p v-if="rascunho.status === 'aprovado' && rascunho.decidido_em">
-      Aprovado em {{ formatarDataHora(rascunho.decidido_em) }}.
+    <p class="situacao">
+      {{ textoDaSituacaoDoRascunho(rascunho.status)
+      }}<template v-if="rascunho.status === 'aprovado' && rascunho.decidido_em">
+        em {{ formatarDataHora(rascunho.decidido_em) }}</template
+      >
     </p>
     <dl class="dados">
       <div>
@@ -71,7 +73,7 @@ async function descartar(sim: boolean) {
     <p v-else>Nenhum risco apontado.</p>
 
     <div class="lista-tabela">
-      <table role="table" :aria-label="`Itens do pedido para ${rascunho.nome_fornecedor}`">
+      <table role="table" :aria-label="`Compras do pedido para ${rascunho.nome_fornecedor}`">
         <thead role="rowgroup">
           <tr role="row">
             <th role="columnheader" scope="col">Produto</th>
@@ -126,9 +128,8 @@ async function descartar(sim: boolean) {
       sair="Descartar pedido"
       @decidir="descartar"
     />
-    <div v-else-if="rascunho.status === 'pendente' || rascunho.status === 'aprovado'" class="botoes">
+    <div v-else-if="rascunho.status === 'pendente'" class="botoes">
       <button
-        v-if="rascunho.status === 'pendente'"
         type="button"
         :disabled="ocupado"
         :aria-label="`Aprovar: ${rascunho.nome_fornecedor}`"
@@ -151,7 +152,19 @@ async function descartar(sim: boolean) {
       v-if="rascunho.status === 'aprovado'"
       :rascunho="rascunho.id"
       :fornecedor="rascunho.nome_fornecedor"
-    />
+    >
+      <button
+        v-if="!perguntando"
+        ref="botaoDescartar"
+        type="button"
+        class="secundario"
+        :disabled="ocupado"
+        :aria-label="`Descartar: ${rascunho.nome_fornecedor}`"
+        @click="perguntando = true"
+      >
+        Descartar
+      </button>
+    </MensagemDoRascunho>
   </article>
 </template>
 

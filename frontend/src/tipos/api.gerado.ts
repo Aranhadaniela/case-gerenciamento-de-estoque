@@ -480,6 +480,8 @@ export interface components {
             /** Partes */
             partes: components["schemas"]["ParteCapital"][];
             itens_novos: components["schemas"]["ItensNovos"];
+            /** Skus Sem Leitura */
+            skus_sem_leitura: number;
         };
         /** CapitalPorGrupo */
         CapitalPorGrupo: {

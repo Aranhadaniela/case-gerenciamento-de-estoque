@@ -326,8 +326,8 @@ test('seguradas recolhidas; recomendação e passos', async ({ page }) => {
   await expect(page.getByText('Ainda é cedo.').first()).toBeHidden()
   await page.getByText('O agente segurou 3 compras').click()
   const primeira = page.locator('.seguradas li').first()
-  await expect(primeira).toContainText(/Produto\s*SKU-009\s*Fornecedor\s*F03\s*Valor\s*R\$\s320,00/)
-  await expect(primeira).toContainText(/Data limite\s*20\/07\/2026\s*Texto da IA Ainda é cedo\./)
+  await expect(primeira).toContainText(/Produto\s*SKU-009\s*Comprado de\s*Fornecedor F03\s*Valor\s*R\$\s320,00/)
+  await expect(primeira).toContainText(/Pedir até\s*20\/07\/2026\s*Texto da IA Ainda é cedo\./)
 
   const nivel = page.getByRole('region', { name: 'Nível de serviço recomendado pelo agente' })
   await expect(nivel).toContainText('98% para todos')
@@ -690,7 +690,7 @@ test('"Aprovados antes": recolhido, na ordem da API, com mensagem e descarte', a
   await expect(page.getByRole('textbox')).toHaveValue('Pedido antigo')
   await botao(page, 'Descartar: Gama').click()
   await botao(page, 'Descartar pedido').click()
-  await expect(grupo.locator('.situacao')).toHaveText(['Descartado', 'Aprovado'])
+  await expect(grupo.locator('.situacao')).toHaveText(['Descartado', /^Aprovado em /])
 })
 
 test('descartar um aprovado antigo com os dados mudados: fica aprovado e explica', async ({
@@ -704,7 +704,7 @@ test('descartar um aprovado antigo com os dados mudados: fica aprovado e explica
   await botao(page, 'Descartar: Gama').click()
   await botao(page, 'Descartar pedido').click()
   await expect(alerta(page)).toContainText('não pode mais ser descartado. Ele continua aprovado.')
-  await expect(page.locator('details .situacao')).toHaveText('Aprovado')
+  await expect(page.locator('details .situacao')).toHaveText(/^Aprovado em /)
   await expect(botao(page, 'Ver mensagem: Gama')).toBeVisible()
 })
 
@@ -724,6 +724,28 @@ test.describe('navegador em São Paulo, horário vindo em UTC', () => {
     )
     await expect(tela(page)).toContainText(/Preparação de 30\/06\/2026,? 22:30\./)
     await page.getByText('Aprovados antes', { exact: true }).click()
-    await expect(tela(page)).toContainText(/Aprovado em 30\/06\/2026,? 22:30\./)
+    await expect(tela(page)).toContainText(/Aprovado em 30\/06\/2026,? 22:30/)
   })
+})
+
+test('nos passos, nomes no lugar dos códigos internos', async ({ page }) => {
+  const passo = (resumo: string) => ({ chamada: 1, ferramenta: 'concluir', ok: true, resumo })
+  await abrir(
+    page,
+    rodada({
+      passos: [
+        passo('Cenário uniforme_0.98 recomendado.'),
+        passo('SKU-004#1 segurada.'),
+        passo('Ficaram de fora: SKU-004#2, SKU-099#1.'),
+        passo('Cenário uniforme_0.975 recomendado.'),
+      ],
+    }),
+  )
+  await page.getByText('Como o agente chegou aqui').click()
+  await expect(page.locator('ol li')).toHaveText([
+    'Concluiu: Cenário 98% para todos recomendado.',
+    'Concluiu: Produto Quatro segurada.',
+    'Concluiu: Ficaram de fora: Produto Quatro, SKU-099.',
+    'Concluiu: Cenário 97,5% para todos recomendado.',
+  ])
 })

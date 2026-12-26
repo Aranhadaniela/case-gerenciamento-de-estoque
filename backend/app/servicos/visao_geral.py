@@ -92,10 +92,11 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, acoes: dict | Non
     atual = atual[atual["data"] == data_ref].set_index("sku")["estoque_disponivel"]
     abertos = tabelas["compras"][tabelas["compras"]["data_recebimento"].isna()]
     no_ponto = skus_no_ponto_de_pedido(base, atual, abertos)
+    sem_leitura = int((~tabelas["skus"]["sku"].isin(atual.index)).sum())  # fora do capital: não é zero
     return {
         "data_referencia": data_ref, "skus": int(len(tabelas["skus"])),
         "capital_em_estoque": {"total": tp["capital_estoque_total"], "partes": partes,
-                               "itens_novos": tp["item_novo_com_estoque"]},
+                               "itens_novos": tp["item_novo_com_estoque"], "skus_sem_leitura": sem_leitura},
         "estoque_parado": estoque_parado,
         "ruptura": {"ultimos_90_dias": ruptura("_90d", "ultimos_90_dias"), "historico": ruptura("", "historico"),
                     "observacao": rup["totais"]["observacao"]},

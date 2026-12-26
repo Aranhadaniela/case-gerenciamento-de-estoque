@@ -494,3 +494,9 @@ def test_planilha_diz_o_que_ja_foi_aprovado(cliente):
         coluna = cabecalho.index("já aprovada")
         marcados += sum(linha[coluna] == "sim" for linha in livro[aba].iter_rows(min_row=2, values_only=True))
     assert marcados == len(pedido["itens"])
+
+
+def test_resumo_dos_passos_no_singular_e_no_plural(cliente):
+    modelo(cliente, [chamada("detalhar_skus", skus=["SKU-015"]), rascunho("F01", [AGORA]), concluir()])
+    resumos = [p["resumo"] for p in rodar(cliente)["passos"]]
+    assert resumos[:2] == ["1 produto detalhado.", "Rascunho para o Fornecedor F01 com 1 compra."]

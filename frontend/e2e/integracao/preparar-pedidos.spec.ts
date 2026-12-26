@@ -70,7 +70,7 @@ test.describe('servidor em UTC, navegador em São Paulo', () => {
 
     const pedido = primeira.rascunhos[0]!
     await page.getByRole('button', { name: `Aprovar: ${pedido.nome_fornecedor}` }).click()
-    await expect(page.getByRole('article').first().locator('.situacao')).toHaveText('Aprovado')
+    await expect(page.getByRole('article').first().locator('.situacao')).toHaveText(/^Aprovado em /)
 
     await rodar()
     const segunda = await ultima(page)
@@ -119,7 +119,7 @@ test('rodar, aprovar, ver a mensagem, descartar, recarregar e ficar desatualizad
 
   const [primeiro, segundo] = [r.rascunhos[0]!, r.rascunhos[1]!]
   await page.getByRole('button', { name: `Aprovar: ${primeiro.nome_fornecedor}` }).click()
-  await expect(pedidos.nth(0).locator('.situacao')).toHaveText('Aprovado')
+  await expect(pedidos.nth(0).locator('.situacao')).toHaveText(/^Aprovado em /)
   await page.getByRole('button', { name: `Ver mensagem: ${primeiro.nome_fornecedor}` }).click()
   const mensagem = page.getByRole('textbox', { name: `Mensagem para ${primeiro.nome_fornecedor}` })
   await expect(mensagem).toHaveValue(new RegExp(primeiro.itens[0]!.sku))
@@ -181,7 +181,7 @@ test('aprovar marca a compra nas outras telas; mudar um parâmetro tira a marca 
   await expect(page.getByRole('heading', { name: 'Resultado' })).toBeVisible({ timeout: 60_000 })
   const pedido = (await ultima(page)).rascunhos[0]!
   await page.getByRole('button', { name: `Aprovar: ${pedido.nome_fornecedor}` }).click()
-  await expect(page.getByRole('article').first().locator('.situacao')).toHaveText('Aprovado')
+  await expect(page.getByRole('article').first().locator('.situacao')).toHaveText(/^Aprovado em /)
 
   const depois = await agora()
   expect(depois.ja_aprovadas).toBeGreaterThan(0)

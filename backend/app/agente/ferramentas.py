@@ -52,6 +52,10 @@ def _limite(valor) -> int:
     return min(valor, LIMITE_MAXIMO)
 
 
+def _contar(n: int, um: str, varios: str) -> str:
+    return f"{n} {um if n == 1 else varios}"
+
+
 class Ferramentas:
     def __init__(self, contexto: Contexto):
         self.c = contexto
@@ -110,7 +114,7 @@ class Ferramentas:
                           "chega_depois_da_falta": any(self.c.itens[i]["chega_depois_da_falta"] for i in ids),
                           "alertas": sorted({al for i in ids for al in self.c.itens[i]["alertas"]})},
                 "sugestoes": [self.c.item_para_modelo(i) for i in ids]})
-        return {"skus": saida}, f"{len(saida)} SKUs detalhados."
+        return {"skus": saida}, f"{_contar(len(saida), 'produto detalhado', 'produtos detalhados')}."
 
     def _ver_pedidos_em_aberto(self, a):
         filtro = a.get("filtro")
@@ -144,7 +148,8 @@ class Ferramentas:
                 "excedente_valor": num(r["excedente_valor"]), "custo_anual_manter": num(r["custo_anual_manter"]),
                 "cobertura_dias": num(r["cobertura_dias"]),
                 "unidades_em_aberto": int(self.c.abertos[self.c.abertos["sku"] == r["sku"]]["quantidade"].sum())})
-        return {"total": int(len(d)), "itens": linhas}, f"{len(linhas)} itens parados listados."
+        return ({"total": int(len(d)), "itens": linhas},
+                f"{_contar(len(linhas), 'produto parado listado', 'produtos parados listados')}.")
 
     def _comparar_niveis_servico(self, a):
         cenarios = [{
@@ -168,7 +173,8 @@ class Ferramentas:
                           set(self.seguradas), self.c.ja_aprovadas)
         self.rascunhos.append({"fornecedor": fornecedor, "ids": list(ids), "justificativa": justificativa,
                                "riscos": riscos, "pedido_ao_fornecedor": pedido})
-        return {"ok": True, "itens": len(ids)}, f"Rascunho para {fornecedor} com {len(ids)} itens."
+        return ({"ok": True, "itens": len(ids)},
+                f"Rascunho para o Fornecedor {fornecedor} com {_contar(len(ids), 'compra', 'compras')}.")
 
     def _segurar_sugestao(self, a):
         ident = a.get("id")

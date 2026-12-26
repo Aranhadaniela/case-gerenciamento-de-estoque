@@ -57,7 +57,7 @@ test('textos do topo, recomendação com o porquê e a tabela na ordem da API', 
     'Recomendado: 98% para todos os produtos.',
   )
   await expect(recomendacao(page)).toContainText(
-    /pede R\$\s12\.000,00 a mais no estoque de segurança\. A margem perdida estimada em 90 dias cai R\$\s450,00\./,
+    /pede R\$\s12\.000,00 a mais no estoque de segurança\. Margem perdida estimada por ano: R\$\s5\.000,00 no nível em uso e R\$\s3\.000,00 no recomendado\./,
   )
   await expect(recomendacao(page)).toContainText(
     'maior ganho estimado entre os comparados, já descontado o custo de manter o estoque extra',
@@ -105,14 +105,14 @@ test('"Como a simulação é feita" começa recolhido e lista o que veio da API'
 })
 
 for (const { nome, capital, margem, texto } of [
-  { nome: 'a mais e sobe', capital: 100, margem: 50, texto: /R\$\s100,00 a mais.*sobe R\$\s50,00\./ },
-  { nome: 'a menos e cai', capital: -100, margem: -50, texto: /R\$\s100,00 a menos.*cai R\$\s50,00\./ },
-  { nome: 'iguais', capital: 0.001, margem: 0, texto: /o mesmo capital.*em 90 dias não muda\./ },
+  { nome: 'a mais e sobe', capital: 100, margem: 50, texto: /R\$\s100,00 a mais/ },
+  { nome: 'a menos e cai', capital: -100, margem: -50, texto: /R\$\s100,00 a menos/ },
+  { nome: 'iguais', capital: 0.001, margem: 0, texto: /o mesmo capital/ },
   {
     nome: 'null',
     capital: null,
     margem: null,
-    texto: /capital no estoque de segurança: não foi possível calcular\..*em 90 dias: não foi possível calcular\./,
+    texto: /capital no estoque de segurança: não foi possível calcular/,
   },
 ]) {
   test(`capital e margem: ${nome}`, async ({ page }) => {
@@ -443,4 +443,11 @@ test.describe('tela de 360px', () => {
     await page.getByText('Como a simulação é feita').click()
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
+})
+
+test('sem a margem de um dos cenários, o destaque não vira zero', async ({ page }) => {
+  await abrir(page, (s) => {
+    s.cenarios[3]!.total.margem_perdida_ano = null as unknown as number
+  })
+  await expect(recomendacao(page)).toContainText('e não foi possível calcular no recomendado.')
 })

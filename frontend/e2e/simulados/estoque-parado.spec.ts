@@ -40,7 +40,7 @@ const dois = () => [
   item({ sku: 'B', descricao: 'Beta', capital: 400 }),
 ]
 
-test('topo, abas, ordem por capital e uma só consulta sem filtro', async ({ page }) => {
+test('topo com o valor sem decisão, abas e ordem por capital', async ({ page }) => {
   const api = await abrir(page, [
     item({ sku: 'C', descricao: 'Menor', capital: 10 }),
     item({ sku: 'B', descricao: 'Empate B', capital: 900, decisao: 'em_analise' }),
@@ -48,7 +48,7 @@ test('topo, abas, ordem por capital e uma só consulta sem filtro', async ({ pag
     item({ sku: 'A', descricao: 'Empate A', capital: 900 }),
   ])
   await expect(page.getByRole('main')).toContainText(
-    'Capital parado: R$ 98.765,43. Manter custa R$ 12.345,67 por ano.',
+    'Capital parado: R$ 98.765,43. Ainda sem decisão: R$ 55.555,55. Manter custa R$ 12.345,67 por ano.',
   )
   await expect(page.getByRole('tab')).toHaveText(['Para decidir (3)', 'Decididos (1)'])
   await expect(aba(page, 'Para decidir')).toHaveAttribute('aria-selected', 'true')
@@ -64,7 +64,7 @@ test('topo, abas, ordem por capital e uma só consulta sem filtro', async ({ pag
   await expect(itens(page).locator('.etiqueta')).toHaveCount(0)
   await expect(itens(page)).not.toContainText('Decisão')
   await expect(botao(page, 'Alterar: Feito')).toBeVisible()
-  expect(api.consultas).toEqual([''])
+  expect(api.consultas).toEqual(['', '?decisao=para_decidir'])
 })
 
 test('cada motivo e ação, cobertura, item novo e códigos desconhecidos', async ({ page }) => {
@@ -97,10 +97,10 @@ test('cada motivo e ação, cobertura, item novo e códigos desconhecidos', asyn
   await expect(itens(page).nth(1)).toContainText('Produto novo: pode ainda não ter tido tempo')
   await expect(itens(page).nth(0)).not.toContainText('Produto novo')
   await expect(itens(page).nth(2)).toContainText(
-    'Estoque para mais dias que o limite (240 dias de cobertura)',
+    'Cobertura alta (240 dias)',
   )
   await expect(itens(page).nth(2)).toContainText('Pausar compras e avaliar promoção')
-  await expect(itens(page).nth(3)).not.toContainText('de cobertura')
+  await expect(itens(page).nth(3)).not.toContainText('dias)')
   for (const codigo of ['motivo_novo', 'acao_nova', 'decisao_nova']) {
     await expect(itens(page).nth(4)).toContainText(codigo)
   }
@@ -225,7 +225,7 @@ test('salvar em análise: fica na aba, foco no botão do item, consulta de novo'
   await expect(decidirEm(page)).toBeFocused()
   await expect(page.locator('form')).toHaveCount(0)
   expect(api.enviados).toEqual([{ sku: 'SKU-001', corpo: { status: 'em_analise', observacao: '' } }])
-  expect(api.consultas).toHaveLength(2)
+  expect(api.consultas).toHaveLength(4)
 })
 
 test('salvar decidido: diz para onde foi, foco na mensagem; HTML é só texto', async ({ page }) => {
@@ -252,7 +252,7 @@ test('salvar decidido: diz para onde foi, foco na mensagem; HTML é só texto', 
   await opcao(page, 'Pendente').check()
   await salvar(page).click()
   await expect(confirmacao(page)).toContainText('foi para "Para decidir"')
-  await expect(page.getByRole('tabpanel')).toContainText('Nenhum item decidido ainda.')
+  await expect(page.getByRole('tabpanel')).toContainText('Nenhum produto decidido ainda.')
 })
 
 test('observação: 2000 caracteres passam, 2001 não', async ({ page }) => {
@@ -491,7 +491,7 @@ test('nada parado: frase e abas vazias', async ({ page }) => {
   await expect(page.getByRole('main')).toContainText('Nada parado no momento.')
   await expect(page.getByRole('tabpanel')).toContainText('Nada para decidir.')
   await aba(page, 'Decididos').click()
-  await expect(page.getByRole('tabpanel')).toContainText('Nenhum item decidido ainda.')
+  await expect(page.getByRole('tabpanel')).toContainText('Nenhum produto decidido ainda.')
   await expect(page.locator('details')).toHaveCount(0)
 })
 

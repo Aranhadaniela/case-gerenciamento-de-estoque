@@ -1,8 +1,8 @@
 # Decisão de estoque
 
 Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de algumas centenas de SKUs,
-ativos e descontinuados. Este repositório tem o **backend** (`backend/`, uma API em Python) e o começo do
-**frontend** (`frontend/`, em Vue): por enquanto, as telas de envio dos arquivos e de parâmetros (ver [Frontend](#frontend)).
+ativos e descontinuados. Este repositório tem o **backend** (`backend/`, uma API em Python) e o
+**frontend** (`frontend/`, em Vue), com as [telas](#as-telas) para usar o app no navegador (ver [Frontend](#frontend)).
 
 Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco (os
 rascunhos do [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos) são documentos que a pessoa aprova, por isso são gravados).
@@ -31,15 +31,32 @@ CSVs de quem está usando.
 O app lê arquivos CSV com cadastro, vendas, estoque e compras, e responde cinco perguntas:
 
 1. **Quanto dinheiro está parado e em quê?** Capital em estoque, dividido entre giro normal, itens parados (por motivo)
-   e itens que não deu para avaliar.
-2. **Quanto se deixou de vender por falta de produto?** Venda perdida por ruptura (unidades, receita e margem), nos
+   e produtos que não deu para avaliar.
+2. **Quanto se deixou de vender por falta de produto?** Receita perdida por ruptura (unidades, receita e margem), nos
    últimos 90 dias e em todo o histórico. É uma **estimativa**.
 3. **O que comprar nos próximos 90 dias, quanto e quando, dentro do orçamento?** Sugestões de compra por SKU, com a
    data limite do pedido, a chegada prevista e o que cabe no orçamento.
-4. **O que fazer com o estoque que não gira?** Lista de itens parados com ação sugerida (liquidar, ou pausar compras e
+4. **O que fazer com o estoque que não gira?** Lista de produtos parados com ação sugerida (liquidar, ou pausar compras e
    avaliar promoção), preço mínimo e o custo anual de mantê-los. Cada item tem um status de decisão.
 5. **Qual equilíbrio entre caixa e nível de serviço?** Um simulador compara níveis de serviço (90%, 95%, 98%, 99% e o dos
-   parâmetros) mostrando capital, custo anual e margem protegida. Ele **informa**, não recomenda.
+   parâmetros) mostrando capital, custo anual e margem protegida. A API devolve o cenário de maior ganho líquido estimado, e
+   a tela o mostra como **recomendado**. Nada é mudado sozinho: quem decide altera os parâmetros.
+
+### As telas
+
+| Tela | Endereço | O que mostra |
+|---|---|---|
+| Visão geral | `/` | Capital parado, o que fazer agora (compras, estoque parado, receita perdida) e quantos produtos ficaram sem leitura de estoque. Sem dados, a entrada para enviar os arquivos. |
+| Preparar pedidos | `/preparar-pedidos` | Roda o [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos); aprovar, descartar e copiar a mensagem de cada pedido. |
+| Compras | `/compras` | O que comprar, quanto e até quando; marca o que já foi aprovado e baixa a planilha. |
+| Estoque parado | `/estoque-parado` | Produtos parados, o total, o valor ainda sem decisão e a decisão de cada um. |
+| Ruptura | `/ruptura` | Receita e margem perdidas estimadas por falta de produto. |
+| Simulador | `/simulador` | Compara os níveis de serviço e destaca o recomendado. |
+| Ficha do produto | `/skus/:sku` | Situação, gráfico, sugestões e a conta passo a passo de um produto. |
+| Arquivos | `/arquivos` | Envio dos cinco CSVs, os ajustes automáticos e o botão de apagar os dados. |
+| Parâmetros | `/parametros` | Orçamento, níveis de serviço, prazos e campanhas. |
+
+Nas telas, **compra** é o item (um produto e sua quantidade) e **pedido** é o conjunto de compras de um fornecedor.
 
 ### Os cinco arquivos de entrada
 
@@ -348,8 +365,8 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 | `POST /api/dados` | Recebe os 5 CSVs (campos `skus`, `vendas`, `estoque`, `compras`, `fornecedores`) e passa a usá-los **neste espaço**. Com qualquer erro, `422` com a situação dos 5 arquivos (`ok`, `com_erro`, `nao_conferido`) e nada é gravado. |
 | `GET /api/parametros` | Parâmetros atuais. Sem nada gravado: `definidos: false`. |
 | `PUT /api/parametros` | Grava os parâmetros e as campanhas (percentuais como fração: 0,12 = 12%). |
-| `GET /api/visao-geral` | Capital em estoque dividido sem sobreposição, estoque parado, rupturas, compras do grupo "agora" e SKUs no ponto de pedido. |
-| `GET /api/compras-sugeridas` | Plano de 90 dias. Filtros: `fornecedor`, `categoria`, `classe`, `grupo` (`agora`, `proximas`, `fora_do_orcamento`). O filtro vale **depois** do orçamento. |
+| `GET /api/visao-geral` | Capital em estoque dividido sem sobreposição (`skus_sem_leitura` conta os produtos sem leitura de estoque, fora da conta), estoque parado, rupturas, compras do grupo "agora" ainda não aprovadas (`ja_aprovadas` conta as demais) e SKUs no ponto de pedido. |
+| `GET /api/compras-sugeridas` | Plano de 90 dias. Filtros: `fornecedor`, `categoria`, `classe`, `grupo` (`agora`, `proximas`, `fora_do_orcamento`). O filtro vale **depois** do orçamento. Cada sugestão informa `ja_aprovada`; `pedidos_aprovados_antes_da_mudanca` conta os aprovados que já não dá para ligar às sugestões. |
 | `GET /api/compras-sugeridas/planilha` | Planilha `.xlsx` com o plano completo (sem filtros). |
 | `GET /api/rupturas` | Venda perdida por ruptura. `periodo`: `90d` (padrão) ou `historico`; mesmos filtros de fornecedor, categoria e classe. |
 | `GET /api/estoque-parado` | Itens parados e não avaliados. Filtros: `fornecedor`, `categoria`, `classe`, `motivo`, `decisao` (`para_decidir` ou `decididos`). |
@@ -358,7 +375,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 | `GET /api/skus/{sku}` | Passo a passo do cálculo, situação do estoque, sugestões e série diária. `periodo`: `90d` (padrão) ou `historico`. |
 | `GET /api/simulador` | Compara níveis de serviço. `nivel` opcional, como fração (por exemplo `0.975`). |
 | `POST /api/agente/rodadas` | Com `{"confirmo_envio_ia": true}`, roda o agente de IA e devolve a rodada com os rascunhos. Uma por vez. |
-| `GET /api/agente/rodadas/ultima` | Última rodada (passos, rascunhos, seguradas, recomendação e resumo) ou `null`. |
+| `GET /api/agente/rodadas/ultima` | Última rodada (passos, rascunhos, seguradas, recomendação, resumo e `aprovados_anteriores`: os pedidos aprovados em rodadas anteriores) ou `null`. |
 | `PUT /api/agente/rascunhos/{id}` | `{"status": "aprovado"}` ou `"descartado"`. |
 | `GET /api/agente/rascunhos/{id}/mensagem` | Texto do pedido para copiar. |
 
@@ -408,6 +425,7 @@ O app **valida tudo antes de gravar** e só grava se não houver nenhum erro (tu
 - arquivo ausente, vazio, fora de UTF-8 ou mal formatado, e coluna obrigatória faltando;
 - campo obrigatório vazio, número ou data inválidos (data só como `AAAA-MM-DD`), `status` ou unidade fora dos valores aceitos;
 - `custo_unitario` ou `preco_venda` menores ou iguais a zero;
+- `custo_unitario`, `preco_venda` ou `receita` com **mais de 4 casas decimais** (o banco guarda 4; zeros no fim são aceitos);
 - SKU ou fornecedor que não está no cadastro; chave repetida; mesma data de venda ou estoque com valores diferentes;
 - `data_recebimento` antes de `data_pedido`;
 - coluna repetida no cabeçalho, bytes nulos ou caracteres de controle;
@@ -415,6 +433,7 @@ O app **valida tudo antes de gravar** e só grava se não houver nenhum erro (tu
   9.999.999.999,9999) ou `custo_unitario`/`preco_venda` abaixo de 0,0001;
 - data fora de 2000-01-01 a 2100-12-31, mais de 3660 dias entre a venda ou leitura mais antiga e a mais recente, ou mais de
   2.000.000 de linhas de estoque (SKUs × dias) depois do preenchimento;
+- saldo diário de estoque, já preenchido pela conta, acima de 2.147.483.647 unidades em algum dia;
 - nenhuma leitura de estoque válida (zero ou mais);
 - `sku`, `fornecedor` e `po_id` com mais de 64 caracteres, outros textos com mais de 1000, ou arquivo com mais de 2.000.000 de linhas.
 
@@ -474,7 +493,7 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 **O que são estimativas** (e não fatos)
 
-- **Venda perdida:** supõe que a demanda do dia de ruptura seria a média dos dias vizinhos. Em campanha, fica subestimada.
+- **Receita e margem perdidas:** supõem que a demanda do dia de ruptura seria a média dos dias vizinhos. Em campanha, fica subestimada.
 - **Fator de campanha:** vem do comportamento do ano anterior; sem histórico, vale 1.
 - **Plano de compras:** supõe que **todas** as sugestões serão compradas, e o orçamento é aplicado depois. Pedidos em aberto não
   consomem o orçamento.
@@ -483,9 +502,13 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 - **SKUs no ponto de pedido ou abaixo** (visão geral) usam o ponto de pedido fixo e podem diferir do grupo "agora" das compras,
   que considera campanhas e orçamento.
 
+**Limites conhecidos**
+
+- **SKU com barra (`/`)**: o envio aceita, mas a ficha do produto não abre e a decisão do estoque parado não é gravada,
+  porque o código vai no endereço da API. Evite `/` no código do SKU.
+
 **O que ficou de fora**
 
-- **Telas do frontend** além de arquivos e parâmetros (ainda serão criadas).
 - **Login e controle de acesso** (o cookie só separa os espaços).
 - **Docker** (a instalação é manual, como acima).
 - **Filas e tarefas em segundo plano.**
@@ -556,6 +579,9 @@ digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como 
   Durante a rodada também não se aprova nem descarta.
 - Uma rodada concluída substitui os rascunhos ainda não aprovados. Um aprovado pode ser descartado (desfazer), a não
   ser que outra compra aprovada do mesmo SKU dependa dele.
+- Um pedido aprovado continua guardado depois de uma nova rodada: vem em `aprovados_anteriores`, do mais recente para o
+  mais antigo. Com os mesmos dados e parâmetros, as compras dele aparecem como **já aprovadas** em Compras, na ficha, na
+  Visão geral e na planilha. Se algo mudou, não há como ligá-lo às novas sugestões, e a tela Compras avisa.
 - Se os dados ou parâmetros mudam: durante a rodada, `409 dados_mudaram_durante_rodada` e nada é gravado; depois dela,
   `409 rascunho_desatualizado`.
 
