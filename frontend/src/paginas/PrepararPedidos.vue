@@ -42,6 +42,7 @@ const confirmando = ref(false)
 const anuncio = ref('')
 const botaoPreparar = useTemplateRef('botaoPreparar')
 const tituloDoResultado = useTemplateRef('tituloDoResultado')
+const textoDoAnuncio = useTemplateRef('textoDoAnuncio')
 const { perguntando, decidir: decidirSaida } = useSaidaSemSalvar(emAndamento)
 onUnmounted(esquecer)
 
@@ -94,19 +95,38 @@ async function decidir(rascunho: Rascunho, status: 'aprovado' | 'descartado') {
   anuncio.value = ''
   try {
     const novo = await decidirRascunho(rascunho.id, status)
+    // As seções de antes só têm um status cada, como a API devolve ao recarregar.
     const trocar = (lista: Rascunho[]) => lista.map((r) => (r.id === novo.id ? novo : r))
+    const sem = (lista: Rascunho[]) => lista.filter((r) => r.id !== novo.id)
+    let saiu = false
+    let foiParaAprovados = false
     const atual = dados.value?.rodada
     if (atual) {
+      const eraPendente = atual.pendentes_anteriores.some((r) => r.id === novo.id)
+      const eraAprovado = atual.aprovados_anteriores.some((r) => r.id === novo.id)
+      saiu = (eraPendente && novo.status !== 'pendente') || (eraAprovado && novo.status !== 'aprovado')
+      foiParaAprovados = eraPendente && novo.status === 'aprovado'
+      let aprovados = atual.aprovados_anteriores
+      if (foiParaAprovados) aprovados = [novo, ...aprovados] // o mais recente primeiro
+      else if (eraAprovado) aprovados = saiu ? sem(aprovados) : trocar(aprovados)
       dados.value = {
         rodada: {
           ...atual,
           rascunhos: trocar(atual.rascunhos),
-          pendentes_anteriores: trocar(atual.pendentes_anteriores),
-          aprovados_anteriores: trocar(atual.aprovados_anteriores),
+          pendentes_anteriores:
+            eraPendente && saiu ? sem(atual.pendentes_anteriores) : trocar(atual.pendentes_anteriores),
+          aprovados_anteriores: aprovados,
         },
       }
     }
-    anuncio.value = `Pedido para ${novo.nome_fornecedor}: ${textoDaSituacaoDoRascunho(novo.status).toLowerCase()}.`
+    anuncio.value =
+      `Pedido para ${novo.nome_fornecedor}: ${textoDaSituacaoDoRascunho(novo.status).toLowerCase()}.` +
+      (foiParaAprovados ? ' Agora está em “Aprovados antes”.' : '')
+    // O cartão saiu daqui e levou o foco junto: ele vai para o aviso.
+    if (saiu) {
+      await nextTick()
+      textoDoAnuncio.value?.focus()
+    }
   } catch (e) {
     falhaDaDecisao.value = { id: rascunho.id, texto: textoAoDecidir(comoErroApi(e), rascunho.status) }
   } finally {
@@ -170,7 +190,7 @@ const falhaDe = (r: Rascunho) =>
         <p v-if="emAndamento" class="cartao">
           <strong>Preparando os pedidos...</strong> Pode levar alguns minutos.
         </p>
-        <p v-else-if="anuncio">{{ anuncio }}</p>
+        <p v-else-if="anuncio" ref="textoDoAnuncio" tabindex="-1">{{ anuncio }}</p>
       </div>
 
       <div v-if="falha && !emAndamento" class="aviso" role="alert">

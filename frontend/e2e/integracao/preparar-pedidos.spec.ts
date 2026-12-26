@@ -82,7 +82,7 @@ test.describe('servidor em UTC, navegador em São Paulo', () => {
     await expect(grupo.getByRole('textbox')).toHaveValue(new RegExp(pedido.itens[0]!.sku))
     await grupo.getByRole('button', { name: `Descartar: ${pedido.nome_fornecedor}` }).click()
     await grupo.getByRole('button', { name: 'Descartar pedido' }).click()
-    await expect(grupo.locator('.situacao')).toHaveText('Descartado')
+    await expect(grupo).toHaveCount(0) // sai na hora, sem precisar recarregar
     await page.reload()
     await expect(page.getByRole('article').first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Aprovados antes', { exact: true })).toHaveCount(0)

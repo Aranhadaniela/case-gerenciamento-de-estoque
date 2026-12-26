@@ -690,7 +690,7 @@ test('"Aprovados antes": recolhido, na ordem da API, com mensagem e descarte', a
   await expect(page.getByRole('textbox')).toHaveValue('Pedido antigo')
   await botao(page, 'Descartar: Gama').click()
   await botao(page, 'Descartar pedido').click()
-  await expect(grupo.locator('.situacao')).toHaveText(['Descartado', /^Aprovado em /])
+  await expect(grupo.locator('h3')).toHaveText(['Delta (F01)'])
 })
 
 test('descartar um aprovado antigo com os dados mudados: fica aprovado e explica', async ({
@@ -706,6 +706,36 @@ test('descartar um aprovado antigo com os dados mudados: fica aprovado e explica
   await expect(alerta(page)).toContainText('não pode mais ser descartado. Ele continua aprovado.')
   await expect(page.locator('details .situacao')).toHaveText(/^Aprovado em /)
   await expect(botao(page, 'Ver mensagem: Gama')).toBeVisible()
+})
+
+test('decidir um pedido de antes: ele muda de seção, como ao recarregar', async ({ page }) => {
+  await page.route(ROTA_RASCUNHO, (rota) => {
+    const id = Number(rota.request().url().split('/').pop())
+    const { status } = rota.request().postDataJSON()
+    return rota.fulfill({ json: rascunho({ id, nome_fornecedor: `F${id}`, status }) })
+  })
+  const pendente = (id: number) => rascunho({ id, nome_fornecedor: `F${id}` })
+  await abrir(page, rodada({ rascunhos: [], pendentes_anteriores: [pendente(3), pendente(4)] }))
+  const pendentes = page.getByRole('heading', { name: 'Pendentes de preparações anteriores' })
+  const aprovados = page.locator('details', { hasText: 'Aprovados antes' })
+
+  await botao(page, 'Aprovar: F3').click()
+  await expect(pedidos(page).filter({ visible: true }).locator('h3')).toHaveText(['F4 (F01)'])
+  await expect(aprovados.locator('h3')).toHaveText(['F3 (F01)'])
+  const aviso = page.getByText('Pedido para F3: aprovado. Agora está em “Aprovados antes”.')
+  await expect(aviso).toBeVisible()
+  await expect(aviso).toBeFocused()
+
+  await botao(page, 'Descartar: F4').click()
+  await botao(page, 'Descartar pedido').click()
+  await expect(pendentes).toHaveCount(0)
+  await expect(page.getByText('Pedido para F4: descartado.')).toBeFocused()
+
+  await aprovados.locator('summary').click()
+  await botao(page, 'Descartar: F3').click()
+  await botao(page, 'Descartar pedido').click()
+  await expect(aprovados).toHaveCount(0)
+  await expect(pedidos(page)).toHaveCount(0)
 })
 
 test('sem aprovados de antes, o grupo não aparece', async ({ page }) => {
