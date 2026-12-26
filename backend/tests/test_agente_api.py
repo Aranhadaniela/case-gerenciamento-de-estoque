@@ -489,7 +489,7 @@ def test_planilha_diz_o_que_ja_foi_aprovado(cliente):
     pedido = rascunho_aprovado(cliente)
     livro = load_workbook(io.BytesIO(cliente.get("/api/compras-sugeridas/planilha").content))
     marcados = 0
-    for aba in ("Compras aprovadas", "Fora do orçamento"):
+    for aba in ("Dentro do orçamento", "Fora do orçamento"):
         cabecalho = [c.value for c in livro[aba][1]]
         coluna = cabecalho.index("já aprovada")
         marcados += sum(linha[coluna] == "sim" for linha in livro[aba].iter_rows(min_row=2, values_only=True))

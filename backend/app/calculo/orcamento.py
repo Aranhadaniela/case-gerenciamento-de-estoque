@@ -2,7 +2,7 @@
 
 Prioridade = margem protegida / valor da compra. Escolhe-se sempre a de maior prioridade que
 cabe no saldo (empate: ordem do código do SKU). A segunda compra de um SKU só concorre depois
-que a primeira for aprovada; se a primeira ficar de fora, as seguintes também ficam.
+que a primeira couber; se a primeira ficar de fora, as seguintes também ficam.
 """
 import heapq
 
@@ -73,7 +73,7 @@ def _agrupar(s: pd.DataFrame, chave) -> dict:
 
 def resumir(s: pd.DataFrame, orcamento: float, pedidos_em_aberto: dict) -> dict:
     """Totais: necessidade, dentro, fora, saldo, margem protegida e em risco; por mês,
-    fornecedor e classe; e quantos SKUs têm todas, parte ou nenhuma compra aprovada."""
+    fornecedor e classe; e quantos SKUs têm todas, parte ou nenhuma compra dentro do orçamento."""
     dentro = s[s["situacao"] == DENTRO]
     fora = s[s["situacao"] == FORA]
     por_sku = s.groupby("sku")["situacao"].agg(lambda x: (x == DENTRO).sum()), s.groupby("sku").size()

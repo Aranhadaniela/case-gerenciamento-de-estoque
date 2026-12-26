@@ -128,8 +128,8 @@ def construir(compras: dict, parado: dict) -> bytes:
             c.number_format = formato
 
     por_data = sorted(compras["sugestoes"], key=lambda s: (s["data_limite"], s["sku"]))
-    aprovadas = wb.create_sheet("Compras aprovadas")
-    _tabela(aprovadas, [("grupo", None)] + COLUNAS_COMPRA[1:],
+    dentro = wb.create_sheet("Dentro do orçamento")
+    _tabela(dentro, [("grupo", None)] + COLUNAS_COMPRA[1:],
             [_linha_compra(s) for s in por_data if s["grupo"] != "fora_do_orcamento"])
 
     fora = wb.create_sheet("Fora do orçamento")

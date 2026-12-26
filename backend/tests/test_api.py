@@ -313,7 +313,7 @@ def test_planilha_totais_abas_e_formatos(cliente):
     assert r.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     assert "attachment" in r.headers["content-disposition"] and r.headers["content-disposition"].endswith('.xlsx"')
     wb = load_workbook(io.BytesIO(r.content))
-    assert wb.sheetnames == ["Resumo", "Compras aprovadas", "Fora do orçamento", "Estoque parado", "Premissas"]
+    assert wb.sheetnames == ["Resumo", "Dentro do orçamento", "Fora do orçamento", "Estoque parado", "Premissas"]
 
     c = pegar(cliente, "/api/compras-sugeridas")
     resumo = {row[0].value: row[1].value for row in wb["Resumo"].iter_rows(min_row=2)}
@@ -321,7 +321,7 @@ def test_planilha_totais_abas_e_formatos(cliente):
     assert resumo["Valor usado do orçamento (agora + próximas)"] == pytest.approx(c["totais"]["valor_usado"])
     assert resumo["Saldo do orçamento"] == pytest.approx(c["totais"]["saldo"])
 
-    aprov = wb["Compras aprovadas"]
+    aprov = wb["Dentro do orçamento"]
     cab = [x.value for x in aprov[1]]
     assert cab[0] == "grupo" and aprov.freeze_panes == "A2" and aprov.auto_filter.ref
     assert aprov["A1"].font.bold

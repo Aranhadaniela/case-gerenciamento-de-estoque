@@ -276,7 +276,7 @@ def test_texto_que_parece_formula_fica_como_texto():
     parado = {"totais": {"skus_parados": 0, "capital_dos_skus_parados": 0.0, "custo_anual_manter": 0.0,
                          "decisoes": {"para_decidir": 0, "decididos": 0}}, "itens": [], "nao_avaliados": []}
     wb = load_workbook(io.BytesIO(planilha.construir(compras, parado)))
-    ws = wb["Compras aprovadas"]
+    ws = wb["Dentro do orçamento"]
     for coluna, texto in ((2, "=1+1"), (3, "+cmd"), (4, "-x"), (5, "@a")):
         c = ws.cell(row=2, column=coluna)
         assert c.value == texto and c.data_type == "s"  # texto, não fórmula
