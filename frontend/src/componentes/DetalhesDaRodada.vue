@@ -10,6 +10,10 @@ import type { NiveisServico, RodadaDoAgente } from '@/tipos/api'
 
 defineProps<{ rodada: RodadaDoAgente }>()
 
+const nomeDe = (niveis: object) => nomeDosNiveis(niveis as NiveisServico)
+const emUsoDe = (r: NonNullable<RodadaDoAgente['recomendacao']>) =>
+  r.niveis_em_uso ?? (r.em_uso ? r.niveis : null)
+
 const noMeioDaFrase = (niveis: object) =>
   nomeDosNiveis(niveis as NiveisServico).replace(/^Por/, 'por')
 
@@ -31,16 +35,16 @@ async function buscarNomes() {
   <section v-if="rodada.status === 'concluida' || rodada.recomendacao" class="cartao" aria-labelledby="titulo-nivel">
     <h2 id="titulo-nivel">Nível de serviço recomendado pelo agente</h2>
     <template v-if="rodada.recomendacao">
-      <template v-if="rodada.recomendacao.em_uso">
-        <p><strong>Manter o atual</strong></p>
-        <p>
-          Nível em uso na hora da preparação:
-          {{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}.
-        </p>
-      </template>
-      <p v-else>
-        <strong>Mudar para {{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}</strong>
+      <p>
+        <strong v-if="rodada.recomendacao.em_uso">Manter o atual</strong>
+        <strong v-else>Mudar para {{ nomeDe(rodada.recomendacao.niveis) }}</strong>
       </p>
+      <!-- Escrito pela tela, com os níveis: não depende do que a IA disse. Rodadas antigas não têm o
+           nível em uso, a não ser quando a escolha foi mantê-lo. -->
+      <p v-if="emUsoDe(rodada.recomendacao)">
+        Nível em uso na hora da preparação: {{ nomeDe(emUsoDe(rodada.recomendacao)!) }}.
+      </p>
+      <p>Nível escolhido pelo agente: {{ nomeDe(rodada.recomendacao.niveis) }}.</p>
       <p v-if="rodada.recomendacao.niveis_do_simulador">
         O Simulador indica {{ noMeioDaFrase(rodada.recomendacao.niveis_do_simulador) }}, pelo maior
         ganho líquido.
@@ -51,7 +55,11 @@ async function buscarNomes() {
           {{ linha }}
         </p>
       </template>
-      <p><span class="ia">Opinião da IA</span></p>
+      <p>
+        <span class="ia">{{
+          rodada.recomendacao.justificativa_do_app ? 'Calculado pelo app' : 'Opinião da IA'
+        }}</span>
+      </p>
       <p class="livre">{{ rodada.recomendacao.justificativa }}</p>
       <p>
         Isto não muda nada sozinho. O Simulador usa só o maior ganho estimado; o agente é uma IA que

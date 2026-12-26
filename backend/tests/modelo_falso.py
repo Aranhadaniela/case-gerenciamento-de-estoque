@@ -27,7 +27,7 @@ def comparar() -> dict:
     return chamada("comparar_niveis_servico")
 
 
-def posicao(cenario: str = "por_classe", justificativa: str = "O caixa e o risco de falta ficam equilibrados.") -> dict:
+def posicao(cenario: str = "nivel_em_uso", justificativa: str = "O caixa e o risco de falta ficam equilibrados.") -> dict:
     """Precisa vir numa resposta depois de `comparar()`."""
     return chamada("recomendar_nivel", cenario=cenario, justificativa=justificativa)
 

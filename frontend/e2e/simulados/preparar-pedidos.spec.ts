@@ -847,6 +847,36 @@ test('o que o app calculou aparece separado do que a IA escreveu', async ({ page
   await expect(nivel).toContainText(/Opinião da IA\s*Equilíbrio entre caixa e falta\./)
 })
 
+for (const { nome, emUso, doApp } of [
+  { nome: 'manter, texto da IA', emUso: true, doApp: false },
+  { nome: 'trocar, frase do app', emUso: false, doApp: true },
+]) {
+  test(`nível em uso e escolhido, escritos pela tela: ${nome}`, async ({ page }) => {
+    const r = rodada()
+    const todos = (n: number) => ({ A: n, B: n, C: n })
+    await abrir(
+      page,
+      rodada({
+        recomendacao: {
+          ...r.recomendacao!,
+          em_uso: emUso,
+          niveis: todos(emUso ? 0.99 : 0.95),
+          niveis_em_uso: todos(0.99),
+          justificativa_do_app: doApp,
+          justificativa: 'Texto da justificativa.',
+        },
+      }),
+    )
+    const nivel = page.getByRole('region', { name: 'Nível de serviço recomendado pelo agente' })
+    await expect(nivel).toContainText('Nível em uso na hora da preparação: 99% para todos.')
+    await expect(nivel).toContainText(`Nível escolhido pelo agente: ${emUso ? 99 : 95}% para todos.`)
+    await expect(nivel).toContainText(
+      new RegExp(`${doApp ? 'Calculado pelo app' : 'Opinião da IA'}\\s*Texto da justificativa\\.`),
+    )
+    if (doApp) await expect(nivel).not.toContainText('Opinião da IA')
+  })
+}
+
 test('preparação antiga continua abrindo, com os riscos marcados como texto da IA', async ({
   page,
 }) => {

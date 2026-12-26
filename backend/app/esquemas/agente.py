@@ -83,6 +83,8 @@ class RecomendacaoDeNivel(Esquema):
     justificativa: str
     niveis: dict[str, float]
     em_uso: bool
+    niveis_em_uso: dict[str, float] | None = None  # na hora da preparação; vazio nas rodadas antigas
+    justificativa_do_app: bool = False  # o código escreveu no lugar da IA, que se contradisse
     niveis_do_simulador: dict[str, float] | None = None  # o que o Simulador indica, só quando difere
     comparacao_com_o_simulador: list[str] = []  # escrita pelo código
     total: dict[str, float | None]

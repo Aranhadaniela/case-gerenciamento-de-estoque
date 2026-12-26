@@ -84,7 +84,8 @@ export const textoDaAntecipacao = (dias: number, custo: string) =>
 export function textoDoPasso(resumo: string, nomes: ReadonlyMap<string, string>): string {
   let texto = resumo
     .replace(/uniforme_(\d+(?:\.\d+)?)/g, (_, nivel: string) => `${porcento(Number(nivel))} para todos`)
-    .replace(/\bpor_classe\b/g, 'nível por classe')
+    .replace(/\bnivel_em_uso\b/g, 'nível em uso')
+    .replace(/\bpor_classe\b/g, 'nível por classe') // preparações antigas
   // Os códigos maiores primeiro: um pode conter outro.
   for (const [sku, nome] of [...nomes].sort((a, b) => b[0].length - a[0].length)) {
     texto = texto.replace(new RegExp(`${escapar(sku)}#\\d+`, 'g'), () => nome)

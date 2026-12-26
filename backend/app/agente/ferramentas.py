@@ -1,18 +1,20 @@
 """As 9 ferramentas: descrição enviada ao modelo e execução. Guardam o estado da rodada em memória;
 nada vai para o banco aqui."""
 import re
-import unicodedata
 
 import pandas as pd
 
 from app.agente.contexto import Contexto, dia, num
-from app.agente.regras import ErroDeRegra, conferir_rascunho, texto_sem_datas_de_estoque, texto_sem_numeros
-from app.agente.riscos import comparacao_de_cenarios, frase_do_orcamento
+from app.agente.regras import (ErroDeRegra, conferir_rascunho, contradicao_do_nivel, sem_acentos,
+                               texto_sem_datas_de_estoque, texto_sem_numeros)
+from app.agente.riscos import comparacao_de_cenarios, frase_do_nivel, frase_do_orcamento, nome_dos_niveis
 from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
 
 LIMITE_LISTA, LIMITE_MAXIMO, MAXIMO_SKUS = 20, 50, 10
 GRUPOS = (GRUPO_AGORA, GRUPO_PROXIMAS, GRUPO_FORA)
-MANTER = "por_classe"  # o cenário com os níveis em uso
+# Como o modelo chama o cenário em uso. A API e o Simulador usam outro id, que sugere "por classe"
+# mesmo quando os três níveis são iguais.
+MANTER = "nivel_em_uso"
 # A justificativa do nível fala das duas coisas. Conferência larga de propósito: só barra o que omite uma.
 _FALA_DE_CAIXA = re.compile(r"caixa|capital|dinheiro|custo|invest")
 _FALA_DE_FALTA = re.compile(r"falt|ruptura|perd")
@@ -21,10 +23,6 @@ CRITERIO_DO_SIMULADOR = ("maior ganho líquido estimado por ano em relação a n
 COMO_TOMAR_POSICAO = ("Consulte os cenários com comparar_niveis_servico e, na resposta seguinte, chame "
                       f"recomendar_nivel com um deles ('{MANTER}' mantém o atual) e um porquê que fale do caixa "
                       "e do risco de faltar produto.")
-
-
-def _sem_acentos(texto: str) -> str:
-    return unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
 
 
 def _f(nome: str, descricao: str, propriedades: dict | None = None, obrigatorias: list | None = None) -> dict:
@@ -90,6 +88,7 @@ class Ferramentas:
         self.resumo: str | None = None
         self.frases_do_app: list[str] = []
         self._comparou = self._viu_cenarios = False
+        self._contradicoes = 0
         self.codigos = set(contexto.cadastro["sku"]) | contexto.fornecedores
 
     def nova_resposta(self) -> None:
@@ -199,15 +198,26 @@ class Ferramentas:
         return ({"total": int(len(d)), "itens": linhas},
                 f"{_contar(len(linhas), 'produto parado listado', 'produtos parados listados')}.")
 
+    def _cenarios_do_modelo(self) -> dict[str, dict]:
+        """Os cenários como o modelo os conhece: o em uso como MANTER, e sem o uniforme igual a ele."""
+        cenarios = self.c.simulacao()["cenarios"]
+        em_uso = next(c for c in cenarios if c["em_uso"])
+        return {MANTER if c["em_uso"] else c["id"]: c for c in cenarios
+                if c["em_uso"] or c["niveis"] != em_uso["niveis"]}
+
     def _comparar_niveis_servico(self, a):
+        do_modelo = self._cenarios_do_modelo()
         cenarios = [{
-            "cenario": c["id"], "em_uso": c["em_uso"], "niveis": c["niveis"],
+            "cenario": ident, "em_uso": c["em_uso"], "niveis": c["niveis"],
+            **({"nome": nome_dos_niveis(c["niveis"])} if c["em_uso"] else {}),
             **{k: num(c["total"][k]) for k in ("capital", "custo_anual", "margem_perdida_90d", "ganho_liquido")},
             **{k: num(c["compras_90_dias"][k]) for k in ("necessidade_total", "dentro_do_orcamento",
                                                          "fora_do_orcamento")}}
-            for c in self.c.simulacao()["cenarios"]]
+            for ident, c in do_modelo.items()]
         self._comparou = True
-        indicado = {"cenario": self._do_simulador()["id"], "criterio": CRITERIO_DO_SIMULADOR}
+        niveis = self._do_simulador()["niveis"]
+        indicado = {"cenario": next(i for i, c in do_modelo.items() if c["niveis"] == niveis),
+                    "criterio": CRITERIO_DO_SIMULADOR}
         return ({"cenarios": cenarios, "indicado_pelo_simulador": indicado},
                 f"{len(cenarios)} cenários comparados.")
 
@@ -246,23 +256,34 @@ class Ferramentas:
         return {"ok": True}, f"{ident} segurada."
 
     def _recomendar_nivel(self, a):
-        cenarios = {c["id"]: c for c in self.c.simulacao()["cenarios"]}
+        cenarios = self._cenarios_do_modelo()
         ident = a.get("cenario")
-        if ident not in cenarios:
+        if not isinstance(ident, str) or ident not in cenarios:
             raise ErroDeRegra(f"Cenário desconhecido. Use um destes: {', '.join(cenarios)}.")
         if not self._viu_cenarios:
             raise ErroDeRegra("Você ainda não leu os cenários. " + COMO_TOMAR_POSICAO)
-        justificativa = self._texto(a.get("justificativa"), "justificativa")
-        falado = _sem_acentos(justificativa)
-        if not (_FALA_DE_CAIXA.search(falado) and _FALA_DE_FALTA.search(falado)):
-            raise ErroDeRegra("A justificativa precisa falar das duas coisas: o caixa (dinheiro parado em "
-                              "estoque) e o risco de faltar produto.")
-        c = cenarios[ident]
-        manter = c["niveis"] == cenarios[MANTER]["niveis"]
+        c, em_uso = cenarios[ident], cenarios[MANTER]["niveis"]
+        manter = c["em_uso"]
+        texto = a.get("justificativa")
+        contradicao = isinstance(texto, str) and contradicao_do_nivel(
+            texto, len(set(c["niveis"].values())) == 1, len(set(em_uso.values())) == 1, manter)
+        if contradicao:
+            self._contradicoes += 1
+            if self._contradicoes == 1:
+                raise ErroDeRegra(f"A justificativa contradiz a escolha: {contradicao}. Níveis em uso: "
+                                  "veja o nome do cenário em uso. Reescreva.")
+            justificativa = frase_do_nivel(em_uso, c)
+        else:
+            justificativa = self._texto(texto, "justificativa")
+            falado = sem_acentos(justificativa)
+            if not (_FALA_DE_CAIXA.search(falado) and _FALA_DE_FALTA.search(falado)):
+                raise ErroDeRegra("A justificativa precisa falar das duas coisas: o caixa (dinheiro parado em "
+                                  "estoque) e o risco de faltar produto.")
         do_simulador = self._do_simulador()
         indicado = do_simulador["niveis"]
-        self.recomendacao = {"cenario": ident, "justificativa": justificativa, "niveis": c["niveis"],
-                             "em_uso": manter,
+        self.recomendacao = {"cenario": c["id"], "justificativa": justificativa, "niveis": c["niveis"],
+                             "em_uso": manter, "niveis_em_uso": em_uso,
+                             "justificativa_do_app": bool(contradicao),
                              # só quando difere: a tela e o script mostram, sem depender do texto da IA
                              "niveis_do_simulador": None if c["niveis"] == indicado else indicado,
                              "comparacao_com_o_simulador": [] if c["niveis"] == indicado else

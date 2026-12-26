@@ -69,6 +69,22 @@ def nome_dos_niveis(n: dict) -> str:
     return "por classe: " + ", ".join(f"{c} {nome_do_nivel(v)}" for c, v in n.items())
 
 
+def frase_do_nivel(em_uso: dict, escolhido: dict) -> str:
+    """No lugar de uma justificativa que contradiz a escolha: só o que foi calculado. `em_uso`: os níveis;
+    `escolhido`: o cenário como o Simulador o devolve."""
+    total = escolhido["total"]
+    if escolhido["em_uso"]:
+        return (f"A escolha foi manter o nível em uso, {nome_dos_niveis(em_uso)}. Capital no estoque de segurança: "
+                f"{reais(total['capital'])}. Margem perdida estimada por ano: {reais(total['margem_perdida_ano'])}.")
+    diferenca = total["diferenca_vs_em_uso"]
+
+    def quanto(valor: float) -> str:
+        return "não muda" if round(valor, 2) == 0 else f"muda {reais(abs(valor))} a {'mais' if valor > 0 else 'menos'}"
+    return (f"A escolha foi trocar {nome_dos_niveis(em_uso)} por {nome_dos_niveis(escolhido['niveis'])}. Em relação "
+            f"ao nível em uso, o capital no estoque de segurança {quanto(diferenca['capital'])} e a margem perdida "
+            f"estimada em 90 dias {quanto(diferenca['margem_perdida_90d'])}.")
+
+
 def comparacao_de_cenarios(escolhido: dict, indicado: dict) -> list[str]:
     """Escolha do agente menos a do Simulador. Entradas: cenários como o Simulador os devolve."""
     linhas = [f"Comparação da escolha do agente ({nome_dos_niveis(escolhido['niveis'])}) com o Simulador "

@@ -68,6 +68,7 @@ export const rodada = (mudancas: Partial<RodadaDoAgente> = {}): RodadaDoAgente =
     justificativa: 'Equilíbrio entre caixa e falta.',
     niveis: { A: 0.98, B: 0.98, C: 0.98 },
     em_uso: false,
+    justificativa_do_app: false,
     comparacao_com_o_simulador: [],
     total: {},
     diferenca_vs_em_uso: {},
