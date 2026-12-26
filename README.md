@@ -1,12 +1,10 @@
-
-
-https://github.com/user-attachments/assets/e0278b1c-a58e-4ac3-9b77-76877ed63927
-
 # Decisão de estoque
 
 **App no ar (sem login):** https://case-gerenciamento-de-estoque-production.up.railway.app
 
 Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não vende, sem estourar o orçamento.
+
+https://github.com/user-attachments/assets/e0278b1c-a58e-4ac3-9b77-76877ed63927
 
 ![Visão geral com o capital parado dividido por motivo e a primeira das três decisões, o que comprar agora](docs/imagens/visao-geral.png)
 
@@ -24,11 +22,21 @@ Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não
 
 O app abre vazio. Cada visitante vê só os próprios dados.
 
-### 1. Pegar os dados fictícios
+### 1. Explorar a demonstração
 
-Baixe [`dados_ficticios.zip`](docs/exemplo/dados_ficticios.zip) e descompacte. Dentro há os 5 CSVs e um `LEIA-ME.txt` com os parâmetros. Tudo é inventado.
+1. Clique em **Explorar demonstração**. O app carrega os dados fictícios e os parâmetros de exemplo.
+2. Veja a **Visão geral**.
+3. Abra **Preparar pedidos**, clique no botão, confirme o envio e aguarde. Pode levar alguns minutos.
+
+Os dados fictícios vão de janeiro de 2025 a junho de 2026. O plano simula uma decisão em 1º de julho de 2026.
+
+O app no ar tem limites: o agente roda poucas vezes por dia, e só alguns visitantes podem ter dados ao mesmo tempo. Se aparecer um aviso de limite, tente mais tarde.
 
 ### 2. Enviar os 5 CSVs
+
+Este caminho mostra como importar arquivos.
+
+Baixe [`dados_ficticios.zip`](docs/exemplo/dados_ficticios.zip) e descompacte. Dentro há os 5 CSVs e um `LEIA-ME.txt` com os parâmetros. Tudo é inventado.
 
 Na tela **Arquivos**, envie os cinco de uma vez. Todos são necessários.
 
@@ -42,9 +50,7 @@ Na tela **Arquivos**, envie os cinco de uma vez. Todos são necessários.
 
 Os valores aceitos e a limpeza dos dados estão em [docs/dados.md](docs/dados.md).
 
-### 3. Preencher os parâmetros
-
-Na tela **Parâmetros**, preencha e salve:
+Depois, na tela **Parâmetros**, preencha e salve:
 
 | Campo | Valor |
 |---|---|
@@ -58,11 +64,7 @@ Na tela **Parâmetros**, preencha e salve:
 | Campanha "Liquida Inverno" | 10/08/2026 a 17/08/2026 |
 | Campanha "Black Friday" | 20/11/2026 a 30/11/2026 |
 
-### 4. Ver os resultados e rodar o agente
-
-Abra **Visão geral** e as demais telas. Em **Preparar pedidos**, clique no botão, confirme o envio e aguarde. Pode levar alguns minutos.
-
-O app no ar tem limites: o agente roda poucas vezes por dia, e só alguns visitantes podem ter dados ao mesmo tempo. Se aparecer um aviso de limite, tente mais tarde.
+Por fim, abra a **Visão geral** e as demais telas.
 
 ### Outra opção: gerar os dados por script
 
