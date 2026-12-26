@@ -55,6 +55,7 @@ class Sugestao(Esquema):
     fornecedor: str
     classe: Literal["A", "B", "C"]
     grupo: Grupo
+    ja_aprovada: bool  # está em um pedido aprovado com os dados e parâmetros atuais
     motivo_orcamento: MotivoOrcamento | None
     ordem_aprovacao: int | None
     data_limite: date  # data do pedido
@@ -102,6 +103,7 @@ class ComprasSugeridas(Esquema):
     totais_filtro: TotaisCompras
     sugestoes: list[Sugestao]
     nao_avaliados: list[NaoAvaliadoCompra]
+    pedidos_aprovados_antes_da_mudanca: int  # aprovados que já não dá para ligar às sugestões
     fatores_campanha: list[FatorCampanha]
     alertas: list[Aviso]
     pedidos_em_aberto: PedidosEmAberto

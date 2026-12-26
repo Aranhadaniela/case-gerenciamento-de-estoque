@@ -387,3 +387,20 @@ test.describe('tela de 360px', () => {
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
 })
+
+for (const [mudancas, esperado, temBotao] of [
+  [{ sugestoes: 5, ja_aprovadas: 2 }, '2 já aprovadas.', true],
+  [{ sugestoes: 5, ja_aprovadas: 1 }, '1 já aprovada.', true],
+  [{ sugestoes: 0, valor: 0, ja_aprovadas: 1 }, 'a compra de agora já foi aprovada', false],
+  [{ sugestoes: 0, valor: 0, ja_aprovadas: 3 }, 'as 3 compras de agora já foram aprovadas', false],
+] as const) {
+  test(`compras já aprovadas: ${esperado}`, async ({ page }) => {
+    await simularVisao(
+      page,
+      outraVisao((v) => Object.assign(v.compras.agora, mudancas)),
+    )
+    await page.goto('/')
+    await expect(linha(page, PEDIDOS)).toContainText(esperado)
+    await expect(linha(page, PEDIDOS).getByRole('link')).toHaveCount(temBotao ? 1 : 0)
+  })
+}

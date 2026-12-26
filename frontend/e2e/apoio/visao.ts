@@ -49,6 +49,7 @@ export const visaoGeral: VisaoGeral = {
       valor: 18250.75,
       data_limite: '2026-07-02',
       chegam_depois_da_falta: 2,
+      ja_aprovadas: 0,
     },
     proximas_sugestoes: 0,
     proximas_valor: 0,

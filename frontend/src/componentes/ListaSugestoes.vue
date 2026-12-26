@@ -49,6 +49,7 @@ async function mostrarMais() {
               {{ s.descricao }}
             </RouterLink>
             <span class="codigo">{{ s.sku }} · Fornecedor {{ s.fornecedor }}</span>
+            <span v-if="s.ja_aprovada" class="ja-aprovada">Já aprovada</span>
             <span v-for="alerta in s.alertas" :key="alerta" class="alerta">
               {{ textoDoAlerta(alerta, s.data_estoque_acaba) }}
             </span>

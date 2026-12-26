@@ -540,7 +540,10 @@ export interface components {
             /** Sugestoes Dentro */
             sugestoes_dentro: number;
         };
-        /** ComprasAgora */
+        /**
+         * ComprasAgora
+         * @description Só o que ainda falta aprovar. `ja_aprovadas`: compras do mesmo grupo que já estão em pedido aprovado.
+         */
         ComprasAgora: {
             /** Sugestoes */
             sugestoes: number;
@@ -552,6 +555,8 @@ export interface components {
             data_limite: string | null;
             /** Chegam Depois Da Falta */
             chegam_depois_da_falta: number;
+            /** Ja Aprovadas */
+            ja_aprovadas: number;
         };
         /** ComprasResumo */
         ComprasResumo: {
@@ -588,6 +593,8 @@ export interface components {
             sugestoes: components["schemas"]["Sugestao"][];
             /** Nao Avaliados */
             nao_avaliados: components["schemas"]["NaoAvaliadoCompra"][];
+            /** Pedidos Aprovados Antes Da Mudanca */
+            pedidos_aprovados_antes_da_mudanca: number;
             /** Fatores Campanha */
             fatores_campanha: components["schemas"]["FatorCampanha"][];
             /** Alertas */
@@ -1650,6 +1657,8 @@ export interface components {
              * @enum {string}
              */
             grupo: "agora" | "proximas" | "fora_do_orcamento";
+            /** Ja Aprovada */
+            ja_aprovada: boolean;
             /** Motivo Orcamento */
             motivo_orcamento: ("margem_negativa_ou_zero" | "nao_cabe_no_saldo" | "depende_da_compra_anterior") | null;
             /** Ordem Aprovacao */
@@ -1708,6 +1717,8 @@ export interface components {
              * @enum {string}
              */
             grupo: "agora" | "proximas" | "fora_do_orcamento";
+            /** Ja Aprovada */
+            ja_aprovada: boolean;
             /** Motivo Orcamento */
             motivo_orcamento: ("margem_negativa_ou_zero" | "nao_cabe_no_saldo" | "depende_da_compra_anterior") | null;
             /** Ordem Aprovacao */

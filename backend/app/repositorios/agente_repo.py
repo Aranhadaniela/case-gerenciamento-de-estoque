@@ -1,5 +1,5 @@
 """Rodadas e rascunhos do agente, por espaço. Não faz commit."""
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.modelos import ItemRascunhoModelo, RascunhoPedidoModelo, RodadaAgenteModelo
@@ -15,6 +15,15 @@ def ids_aprovados(sessao: Session, espaco_id: int, assinatura: str,
     if menos_rascunho is not None:
         comando = comando.where(RascunhoPedidoModelo.id != menos_rascunho)
     return set(sessao.scalars(comando))
+
+
+def contar_aprovados(sessao: Session, espaco_id: int, fora_da_assinatura: str | None = None) -> int:
+    comando = (select(func.count()).select_from(RascunhoPedidoModelo)
+               .join(RodadaAgenteModelo, RodadaAgenteModelo.id == RascunhoPedidoModelo.rodada_id)
+               .where(RascunhoPedidoModelo.espaco_id == espaco_id, RascunhoPedidoModelo.status == "aprovado"))
+    if fora_da_assinatura is not None:
+        comando = comando.where(RodadaAgenteModelo.assinatura != fora_da_assinatura)
+    return sessao.scalar(comando)
 
 
 def substituir_pendentes(sessao: Session, espaco_id: int) -> None:

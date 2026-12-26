@@ -68,11 +68,13 @@ class RupturaResumo(Esquema):
 
 
 class ComprasAgora(Esquema):
+    """Só o que ainda falta aprovar. `ja_aprovadas`: compras do mesmo grupo que já estão em pedido aprovado."""
     sugestoes: int
     unidades: int
     valor: float
     data_limite: date | None
     chegam_depois_da_falta: int
+    ja_aprovadas: int
 
 
 class ComprasResumo(Esquema):

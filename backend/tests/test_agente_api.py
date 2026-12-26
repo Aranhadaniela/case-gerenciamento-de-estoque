@@ -1,10 +1,12 @@
 """Rotas do agente no estoque_teste: gravação, marca de "em andamento", assinatura e decisões.
 Modelo falso e dados fictícios."""
+import io
 import json
 import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from app.banco import criar_fabrica_sessoes
@@ -413,3 +415,82 @@ def test_datas_com_hora_saem_com_fuso(cliente):
         assert lida.tzinfo is not None, texto
     # o mesmo instante do relógio que gravou
     assert abs(datetime.fromisoformat(rodada["iniciada_em"]) - datetime.now(timezone.utc)) < timedelta(minutes=2)
+
+
+# ------------------------------------------------------------------ compras já aprovadas nas telas
+
+def telas(cliente):
+    """(sugestões marcadas em Compras, na ficha e na Visão geral)."""
+    compras = cliente.get("/api/compras-sugeridas").json()
+    marcadas = {f"{s['sku']}" for s in compras["sugestoes"] if s["ja_aprovada"]}
+    return compras, marcadas, cliente.get("/api/visao-geral").json()["compras"]["agora"]
+
+
+def rascunho_aprovado(cliente):
+    return decidir(cliente, rodar(cliente)["rascunhos"][0]["id"], "aprovado")
+
+
+def test_aprovar_e_descartar_marcam_e_desmarcam(cliente):
+    antes_compras, marcadas, antes = telas(cliente)
+    assert marcadas == set() and antes["ja_aprovadas"] == 0
+
+    pedido = rascunho_aprovado(cliente)
+    compras, marcadas, agora = telas(cliente)
+    ids = {i["id"] for i in pedido["itens"]}
+    assert marcadas == {i.split("#")[0] for i in ids}
+    assert sum(s["ja_aprovada"] for s in compras["sugestoes"]) == len(ids)
+    no_primeiro_dia = [s for s in compras["sugestoes"] if s["ja_aprovada"] and s["grupo"] == "agora"]
+    assert agora["ja_aprovadas"] == len(no_primeiro_dia) >= 1
+    assert agora["sugestoes"] == antes["sugestoes"] - len(no_primeiro_dia)
+    assert agora["valor"] == pytest.approx(antes["valor"] - sum(s["valor"] for s in no_primeiro_dia))
+    # o orçamento e a conta não mudam
+    assert compras["totais"] == antes_compras["totais"]
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 0
+    sku = AGORA.split("#")[0]
+    ficha = cliente.get(f"/api/skus/{sku}").json()["sugestoes_compra"]
+    assert [s["ja_aprovada"] for s in ficha][0] is True
+
+    decidir(cliente, pedido["id"], "descartado")
+    assert telas(cliente)[1:] == (set(), antes)
+
+
+def test_compra_antecipada_fica_marcada_sem_mexer_no_que_falta_agora(cliente):
+    _, _, antes = telas(cliente)
+    modelo(cliente, [rascunho("F01", [AGORA, "SKU-017#1"]), concluir()])
+    pedido = rascunho_aprovado(cliente)
+    assert [i["sku"] for i in pedido["itens"] if i["dias_antecipados"]] == ["SKU-017"]
+    compras, marcadas, agora = telas(cliente)
+    assert marcadas == {"SKU-015", "SKU-017"}
+    antecipada = [s for s in compras["sugestoes"] if s["ja_aprovada"] and s["sku"] == "SKU-017"]
+    assert [s["grupo"] for s in antecipada] == ["proximas"]  # continua onde a conta a pôs
+    # só a compra que era de agora sai do que falta fazer
+    assert agora["ja_aprovadas"] == 1 and agora["sugestoes"] == antes["sugestoes"] - 1
+
+
+def test_parametro_mudado_depois_de_aprovar(cliente):
+    rascunho_aprovado(cliente)
+    assert cliente.put("/api/parametros", json=parametros(orcamento_90_dias=60000)).status_code == 200
+    compras, marcadas, agora = telas(cliente)
+    assert marcadas == set() and agora["ja_aprovadas"] == 0
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 1
+
+
+def test_outro_visitante_nao_ve_a_marca(cliente):
+    rascunho_aprovado(cliente)
+    outro = outro_visitante(cliente)
+    enviar_exemplo(outro)
+    assert outro.put("/api/parametros", json=parametros()).status_code == 200
+    compras, marcadas, agora = telas(outro)
+    assert marcadas == set() and agora["ja_aprovadas"] == 0
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 0
+
+
+def test_planilha_diz_o_que_ja_foi_aprovado(cliente):
+    pedido = rascunho_aprovado(cliente)
+    livro = load_workbook(io.BytesIO(cliente.get("/api/compras-sugeridas/planilha").content))
+    marcados = 0
+    for aba in ("Compras aprovadas", "Fora do orçamento"):
+        cabecalho = [c.value for c in livro[aba][1]]
+        coluna = cabecalho.index("já aprovada")
+        marcados += sum(linha[coluna] == "sim" for linha in livro[aba].iter_rows(min_row=2, values_only=True))
+    assert marcados == len(pedido["itens"])

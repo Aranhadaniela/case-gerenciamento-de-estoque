@@ -68,6 +68,7 @@ async function mostrarTodas() {
             <td role="cell" data-rotulo="Valor" class="numero">{{ formatarReais(s.valor) }}</td>
             <td role="cell" class="situacao">
               {{ situacao(s) }}
+              <span v-if="s.ja_aprovada" class="ja-aprovada">Já aprovada</span>
               <!-- Um alerta com o mesmo código do motivo diria a mesma frase duas vezes. -->
               <span
                 v-for="alerta in s.alertas.filter((a) => a !== s.motivo_orcamento)"

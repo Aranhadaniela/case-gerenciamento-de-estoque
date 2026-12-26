@@ -16,9 +16,22 @@ interface Linha {
 }
 
 function pedidos(): Linha {
-  const { sugestoes, valor, chegam_depois_da_falta: atrasados } = props.visao.compras.agora
+  const agora = props.visao.compras.agora
+  const { sugestoes, valor, chegam_depois_da_falta: atrasados, ja_aprovadas: feitas } = agora
   const titulo = 'Pedidos a fazer agora'
-  if (sugestoes === 0) return { titulo, frase: 'Nenhum pedido para fazer agora.' }
+  if (sugestoes === 0) {
+    if (!feitas) return { titulo, frase: 'Nenhum pedido para fazer agora.' }
+    const frase =
+      feitas === 1
+        ? 'Não falta nenhuma: a compra de agora já foi aprovada.'
+        : `Não falta nenhuma: as ${formatarNumero(feitas)} compras de agora já foram aprovadas.`
+    return { titulo, frase }
+  }
+  const aprovadas = !feitas
+    ? ''
+    : feitas === 1
+      ? ' 1 já aprovada.'
+      : ` ${formatarNumero(feitas)} já aprovadas.`
   const um = sugestoes === 1
   const quantos = um ? '1 pedido.' : `${formatarNumero(sugestoes)} pedidos.`
   let chegada: string
@@ -30,7 +43,7 @@ function pedidos(): Linha {
   return {
     titulo,
     valor: formatarReais(valor),
-    frase: `${quantos} ${chegada}`,
+    frase: `${quantos} ${chegada}${aprovadas}`,
     botao: { texto: 'Preparar pedidos', destino: '/preparar-pedidos', principal: true },
   }
 }

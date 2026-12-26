@@ -17,6 +17,7 @@ from app.repositorios import acoes_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import listagens
+from app.servicos.aprovadas import do_espaco as aprovadas_do_espaco
 from app.servicos.entradas import Escopo, carregar_entradas
 
 FORMATO_DATA = "DD/MM/YYYY"
@@ -80,14 +81,14 @@ COLUNAS_COMPRA = [("grupo", None), ("sku", None), ("descrição", None), ("categ
                   ("classe", None), ("data limite do pedido", None), ("chegada prevista", None),
                   ("estoque acaba em", None), ("chega depois da falta", None),
                   ("quantidade (un)", FORMATO_INTEIRO), ("caixas", FORMATO_INTEIRO), ("unidades por caixa", FORMATO_INTEIRO),
-                  ("valor", FORMATO_REAIS), ("margem protegida", FORMATO_REAIS), ("motivo", None)]
+                  ("valor", FORMATO_REAIS), ("margem protegida", FORMATO_REAIS), ("motivo", None), ("já aprovada", None)]
 
 
 def _linha_compra(s: dict) -> list:
     return [ROTULO_GRUPO[s["grupo"]], s["sku"], s["descricao"], s["categoria"], s["fornecedor"], s["classe"],
             s["data_limite"], s["chegada_prevista"], s["data_estoque_acaba"], _sim_nao(s["chega_depois_da_falta"]),
             s["quantidade_unidades"], s["caixas"], s["unidades_por_caixa"], s["valor"], s["margem_protegida"],
-            ROTULO_MOTIVO_COMPRA[s["motivo"]["codigo"]]]
+            ROTULO_MOTIVO_COMPRA[s["motivo"]["codigo"]], _sim_nao(s["ja_aprovada"])]
 
 
 def construir(compras: dict, parado: dict) -> bytes:
@@ -175,5 +176,7 @@ def gerar(sessao: Session, escopo: Escopo) -> tuple[bytes, pd.Timestamp]:
     tabelas, parametros = carregar_entradas(sessao, escopo)
     com = servico_compras.calcular_de_tabelas(tabelas, parametros)
     par = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
-    return (construir(listagens.listar_compras(com, tabelas, parametros), listagens.listar_estoque_parado(par, tabelas)),
+    feitas = aprovadas_do_espaco(sessao, escopo, tabelas, parametros)
+    return (construir(listagens.listar_compras(com, tabelas, parametros, aprovadas=feitas),
+                      listagens.listar_estoque_parado(par, tabelas)),
             com["data_referencia"])

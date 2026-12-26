@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs'
 import { carregarDados, expect, test } from '../apoio/integracao'
 import { campo, preencher, salvar } from '../apoio/parametros'
 import type { Page } from '@playwright/test'
-import type { RodadaDoAgente, Situacao } from '../../src/tipos/api'
+import type {
+  ComprasSugeridas,
+  RodadaDoAgente,
+  Situacao,
+  VisaoGeral,
+} from '../../src/tipos/api'
 
 const reais = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -154,4 +159,56 @@ test('rodar, aprovar, ver a mensagem, descartar, recarregar e ficar desatualizad
   await expect(page.getByRole('alert')).toContainText(/Os dados ou os parâmetros mudaram desde/, {
     timeout: 30_000,
   })
+})
+
+test('aprovar marca a compra nas outras telas; mudar um parâmetro tira a marca e avisa', async ({
+  page,
+  csvs,
+}) => {
+  await carregarDados(page, csvs)
+  await page.getByRole('link', { name: 'Definir parâmetros' }).click()
+  await preencher(page)
+  await salvar(page).click()
+  await expect(page.getByText('Parâmetros salvos.')).toBeVisible()
+  const agora = async () =>
+    ((await (await page.request.get('/api/visao-geral')).json()) as VisaoGeral).compras.agora
+  const antes = await agora()
+
+  await page.getByRole('link', { name: 'Preparar pedidos', exact: true }).click()
+  await page.getByRole('button', { name: 'Preparar pedidos' }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Enviar e preparar' }).click()
+  await expect(page.getByRole('heading', { name: 'Resultado' })).toBeVisible({ timeout: 60_000 })
+  const pedido = (await ultima(page)).rascunhos[0]!
+  await page.getByRole('button', { name: `Aprovar: ${pedido.nome_fornecedor}` }).click()
+  await expect(page.getByRole('article').first().locator('.situacao')).toHaveText('Aprovado')
+
+  const depois = await agora()
+  expect(depois.ja_aprovadas).toBeGreaterThan(0)
+  expect(depois.sugestoes).toBe(antes.sugestoes - depois.ja_aprovadas)
+  await page.getByRole('link', { name: 'Visão geral', exact: true }).click()
+  await expect(page.getByRole('main')).toContainText(/já (foi |foram )?aprovada/)
+
+  const compras = (await (
+    await page.request.get('/api/compras-sugeridas')
+  ).json()) as ComprasSugeridas
+  const marcadas = compras.sugestoes.filter((s) => s.ja_aprovada)
+  expect(marcadas).toHaveLength(pedido.itens.length)
+  const marca = page.getByRole('tabpanel').getByText('Já aprovada', { exact: true })
+  await page.getByRole('link', { name: 'Compras', exact: true }).click()
+  await expect(marca).toHaveCount(marcadas.filter((s) => s.grupo === 'agora').length)
+  await page.goto(`/skus/${marcadas[0]!.sku}`)
+  await expect(
+    page.getByRole('region', { name: 'Sugestões de compra' }).getByText('Já aprovada'),
+  ).toBeVisible({ timeout: 30_000 })
+
+  await page.getByRole('link', { name: 'Parâmetros', exact: true }).click()
+  await campo(page, 'Orçamento de 90 dias').fill('240.000,00')
+  await salvar(page).click()
+  await expect(page.getByText('Parâmetros salvos.')).toBeVisible()
+  await page.getByRole('link', { name: 'Compras', exact: true }).click()
+  await expect(page.getByRole('main')).toContainText('Há 1 pedido aprovado antes de')
+  await expect(marca).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ver em Preparar pedidos' }).click()
+  await expect(page.getByRole('article').first()).toBeVisible({ timeout: 30_000 })
 })

@@ -271,7 +271,7 @@ def test_texto_que_parece_formula_fica_como_texto():
         "sugestoes": [{"grupo": "agora", "sku": "=1+1", "descricao": "+cmd", "categoria": "-x", "fornecedor": "@a",
                        "classe": "A", "data_limite": "2026-07-01", "chegada_prevista": "2026-07-10",
                        "data_estoque_acaba": None, "chega_depois_da_falta": False, "quantidade_unidades": 5, "caixas": None,
-                       "unidades_por_caixa": None, "valor": 1.0, "margem_protegida": 1.0, "motivo_orcamento": None,
+                       "unidades_por_caixa": None, "valor": 1.0, "margem_protegida": 1.0, "motivo_orcamento": None, "ja_aprovada": False,
                        "motivo": {"codigo": "ponto_de_pedido"}}]}
     parado = {"totais": {"skus_parados": 0, "capital_dos_skus_parados": 0.0, "custo_anual_manter": 0.0,
                          "decisoes": {"para_decidir": 0, "decididos": 0}}, "itens": [], "nao_avaliados": []}

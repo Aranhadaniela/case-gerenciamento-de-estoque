@@ -629,3 +629,29 @@ test.describe('tela de 360px', () => {
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
 })
+
+test('sugestão que já está em um pedido aprovado', async ({ page }) => {
+  const conta = {
+    posicao: 40,
+    ponto_pedido_do_dia: 91,
+    lead_time_dias: 10,
+    revisao_dias: 14,
+    demanda_lead_time: 66.5,
+    demanda_lead_time_mais_revisao: 159.6,
+    estoque_seguranca: 24,
+    quantidade_antes_do_arredondamento: 143.6,
+    lote: 12,
+    pedido_minimo: 12,
+    unidade_compra: 'un',
+    quantidade_depois_do_arredondamento: 144,
+  }
+  await abrir(page, (d) => {
+    d.sugestoes_compra = [
+      { ...sugestao({ ja_aprovada: true }), conta },
+      { ...sugestao({ data_limite: '2026-07-20', grupo: 'proximas' }), conta },
+    ]
+  })
+  await expect(linhas(page)).toHaveCount(2)
+  await expect(linhas(page).nth(0)).toContainText('Já aprovada')
+  await expect(linhas(page).nth(1)).not.toContainText('Já aprovada')
+})

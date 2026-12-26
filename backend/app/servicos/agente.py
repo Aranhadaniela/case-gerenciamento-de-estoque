@@ -3,11 +3,9 @@
 Nenhuma transação fica aberta enquanto se espera o modelo. Uma rodada por vez, marcada no banco
 (app/repositorios/agente_repo.py). Tudo é gravado no fim, em uma transação, depois de conferir de
 novo a assinatura dos dados."""
-import hashlib
 import time
 from datetime import datetime, timedelta
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.agente import erros
@@ -17,25 +15,16 @@ from app.agente.execucao import executar
 from app.agente.mensagem import montar_mensagem
 from app.banco import TRAVA_USO_IA, travar_transacao
 from app.config import Configuracoes
-from app.esquemas.parametros import Parametros
 from app.modelos import ItemRascunhoModelo, RascunhoPedidoModelo, RodadaAgenteModelo
 from app.repositorios import acoes_repo, agente_repo, espaco_repo
 from app.servicos import espacos
+from app.servicos.aprovadas import assinar
 from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.espacos import Visitante
 from app.servicos.excecoes import DadosNaoCarregados, ParametrosAusentes
 
 
 # ------------------------------------------------------------------ travas
-
-def assinar(tabelas: dict[str, pd.DataFrame], parametros: Parametros) -> str:
-    resumo = hashlib.sha256()
-    for nome in sorted(tabelas):
-        colunas = sorted(tabelas[nome].columns)
-        resumo.update(nome.encode())
-        resumo.update(tabelas[nome][colunas].sort_values(colunas).to_csv(index=False).encode())
-    resumo.update(parametros.model_dump_json().encode())
-    return resumo.hexdigest()
 
 
 # ------------------------------------------------------------------ rodada

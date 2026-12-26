@@ -68,6 +68,7 @@ async function mostrarMais() {
               <dd class="motivo">{{ textoDoMotivo(s.motivo_orcamento) }}</dd>
             </div>
           </dl>
+          <span v-if="s.ja_aprovada" class="ja-aprovada">Já aprovada</span>
           <!-- Um alerta com o mesmo código do motivo diria a mesma frase duas vezes. -->
           <p
             v-for="alerta in s.alertas.filter((a) => a !== s.motivo_orcamento)"
