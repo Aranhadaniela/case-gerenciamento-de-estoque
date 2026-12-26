@@ -571,8 +571,14 @@ digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como 
   entrega antes dessa data ou, se ela não é posterior à data do pedido, "o quanto antes".
 - Textos do agente não têm algarismos, a não ser em códigos de SKU e de fornecedor. Quantidades **por extenso não são
   detectadas**: o modelo só é instruído a não escrevê-las.
+- Antes de concluir, o agente lê os cenários do simulador e **toma posição sobre o nível de serviço**: outro cenário, ou
+  manter o atual, com um porquê que fale de caixa e de risco de falta. O app recusa a conclusão sem isso. A conferência
+  do porquê é simples (procura palavras sobre as duas coisas); se o argumento é bom, quem julga é a pessoa.
+- As instruções pedem que cada justificativa e cada risco citem o SKU ou o fornecedor e o fato dos dados que os sustenta.
+  Isso **não é conferido** pelo app.
 - No máximo **6 chamadas** ao modelo por rodada (a nova tentativa após falha temporária conta). Se acabarem, a rodada
-  fica `incompleta`, sem rascunhos, e os anteriores continuam.
+  fica `incompleta`. Os rascunhos já montados são gravados para revisão e substituem só os pendentes que repetem alguma
+  compra deles; sem rascunho montado, nada muda. Outros erros do provedor no meio da rodada não gravam nada.
 - **Limites** nas últimas 24 horas: `IA_RODADAS_POR_ESPACO_DIA` e `IA_RODADAS_POR_DIA` (`429`). Só conta a rodada que
   chegou a chamar o modelo, mesmo que depois falhe.
 - **Uma rodada por vez em cada espaço**, marcada no banco (vale entre processos). A marca vence 5 minutos após a última chamada.

@@ -168,6 +168,11 @@ class Contexto:
             "compras_agora": [self.item_para_modelo(i) for i in agora],
             "proximas_mais_urgentes": [self.item_para_modelo(i) for i in proximas[:PROXIMAS_NO_RESUMO]],
             "proximas_omitidas": max(len(proximas) - PROXIMAS_NO_RESUMO, 0),
+            # A lista acima é só de quem tem compra agora (antecipar serve para juntar pedidos).
+            "proximas_mais_urgentes_sao_de": sorted(dos_mesmos),
+            "proximas_de_fornecedores_sem_compra_agora": {
+                f: n["proximas_que_podem_entrar"] for f, n in sorted(por_fornecedor.items())
+                if f not in dos_mesmos and n["proximas_que_podem_entrar"]},
             "ja_aprovadas": sorted(self.ja_aprovadas),
             "estoque_parado": {"skus": int(len(parados)), "capital": num(parados["capital"].sum()),
                                "excedente": num(parados["excedente_valor"].sum())},

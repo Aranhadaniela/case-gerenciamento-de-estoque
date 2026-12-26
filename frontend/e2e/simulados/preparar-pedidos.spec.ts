@@ -749,3 +749,28 @@ test('nos passos, nomes no lugar dos códigos internos', async ({ page }) => {
     'Concluiu: Cenário 97,5% para todos recomendado.',
   ])
 })
+
+for (const { emUso, texto, ausente } of [
+  { emUso: true, texto: /Manter o atual\s*Nível em uso na hora da preparação:/, ausente: 'Mudar para' },
+  { emUso: false, texto: /Mudar para 98% para todos/, ausente: 'Manter o atual' },
+]) {
+  test(`posição sobre o nível: ${emUso ? 'manter' : 'mudar'}`, async ({ page }) => {
+    const r = rodada()
+    await abrir(page, rodada({ recomendacao: { ...r.recomendacao!, em_uso: emUso } }))
+    const nivel = page.getByRole('region', { name: 'Nível de serviço recomendado pelo agente' })
+    await expect(nivel).toContainText(texto)
+    await expect(nivel).not.toContainText(ausente)
+  })
+}
+
+test('incompleta com pedido pronto: mostra o pedido, a explicação e o nível', async ({ page }) => {
+  await abrir(
+    page,
+    rodada({ status: 'incompleta', resumo: null, explicacao: 'Os pedidos foram guardados.' }),
+  )
+  await expect(page.getByRole('heading', { name: 'A preparação não terminou' })).toBeVisible()
+  await expect(tela(page)).toContainText('Os pedidos foram guardados.')
+  await expect(pedidos(page)).toHaveCount(1)
+  await expect(botao(page, 'Aprovar: Fornecedor Alfa')).toBeVisible()
+  await expect(tela(page)).toContainText('Nível de serviço recomendado pelo agente')
+})

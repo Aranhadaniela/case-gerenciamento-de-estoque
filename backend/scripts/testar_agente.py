@@ -11,6 +11,7 @@ from app.agente.contexto import Contexto
 from app.agente.erros import ErroDoAgente
 from app.agente.execucao import MAXIMO_CHAMADAS, executar, primeiras_mensagens
 from app.agente.mensagem import montar_mensagem
+from app.calculo.simulador import nome_do_nivel
 from app.config import obter_configuracoes
 from scripts.ver_sku import entradas_da_pasta
 from scripts.ver_totais import _reais
@@ -24,8 +25,8 @@ def mostrar_resultado(r: dict, contexto: Contexto) -> None:
     print(f"\nStatus: {r['status']} | chamadas gastas: {r['chamadas']} de {MAXIMO_CHAMADAS}")
     if r["explicacao"]:
         print(r["explicacao"])
-        return
-    print(f"Resumo do agente: {r['resumo']}")
+    if r["resumo"]:
+        print(f"Resumo do agente: {r['resumo']}")
     nomes = dict(contexto.tabelas["fornecedores"][["fornecedor", "nome_fornecedor"]].itertuples(index=False))
     for n, d in enumerate(r["rascunhos"], start=1):
         print(f"\n=== Rascunho {n}: {d['fornecedor']} | {len(d['itens'])} itens | "
@@ -43,7 +44,11 @@ def mostrar_resultado(r: dict, contexto: Contexto) -> None:
         print(f"\nSegurada {s['id']} ({_reais(s['valor'])}): {s['motivo']}")
     if r["recomendacao"]:
         x = r["recomendacao"]
-        print(f"\nNível recomendado: {x['cenario']} | capital {_reais(x['total']['capital'])} | margem perdida "
+        n = x["niveis"]
+        nome = (f"{nome_do_nivel(n['A'])} para todos" if len(set(n.values())) == 1 else
+                "por classe: " + ", ".join(f"{c} {nome_do_nivel(v)}" for c, v in n.items()))
+        posicao = "MANTER O ATUAL" if x["em_uso"] else "MUDAR para"
+        print(f"\nNível de serviço: {posicao} ({nome}) | capital {_reais(x['total']['capital'])} | margem perdida "
               f"em 90 dias {_reais(x['total']['margem_perdida_90d'])}\n{x['justificativa']}")
 
 

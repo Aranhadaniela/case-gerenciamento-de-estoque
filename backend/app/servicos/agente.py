@@ -106,8 +106,11 @@ def _gravar(sessao: Session, visitante: Visitante, dono: str, assinatura: str, c
                                      "recomendacao")})
     sessao.add(rodada)
     sessao.flush()
-    if resultado["status"] == "concluida":
-        agente_repo.substituir_pendentes(sessao, espaco_id)
+    if resultado["status"] == "concluida" or resultado["rascunhos"]:
+        # Rodada que não terminou só substitui os pendentes que repetem alguma compra dela.
+        agente_repo.substituir_pendentes(
+            sessao, espaco_id, None if resultado["status"] == "concluida" else
+            [i["id"] for r in resultado["rascunhos"] for i in r["itens"]])
         nomes = dict(contexto.tabelas["fornecedores"][["fornecedor", "nome_fornecedor"]].itertuples(index=False))
         for r in resultado["rascunhos"]:
             rascunho = RascunhoPedidoModelo(

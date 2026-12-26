@@ -1,6 +1,8 @@
 """As 9 ferramentas: descrição enviada ao modelo e execução. Guardam o estado da rodada em memória;
 nada vai para o banco aqui."""
 import math
+import re
+import unicodedata
 
 import pandas as pd
 
@@ -10,6 +12,17 @@ from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
 
 LIMITE_LISTA, LIMITE_MAXIMO, MAXIMO_SKUS = 20, 50, 10
 GRUPOS = (GRUPO_AGORA, GRUPO_PROXIMAS, GRUPO_FORA)
+MANTER = "por_classe"  # o cenário com os níveis em uso
+# A justificativa do nível fala das duas coisas. Conferência larga de propósito: só barra o que omite uma.
+_FALA_DE_CAIXA = re.compile(r"caixa|capital|dinheiro|custo|invest")
+_FALA_DE_FALTA = re.compile(r"falt|ruptura|perd")
+COMO_TOMAR_POSICAO = ("Consulte os cenários com comparar_niveis_servico e, na resposta seguinte, chame "
+                      f"recomendar_nivel com um deles ('{MANTER}' mantém o atual) e um porquê que fale do caixa "
+                      "e do risco de faltar produto.")
+
+
+def _sem_acentos(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
 
 
 def _f(nome: str, descricao: str, propriedades: dict | None = None, obrigatorias: list | None = None) -> dict:
@@ -31,14 +44,16 @@ DESCRICOES = [
     _f("ver_pedidos_em_aberto", "Pedidos já feitos e ainda não recebidos: atrasados, ou de itens parados.",
        {"filtro": {"type": "string", "enum": ["atrasados", "itens_parados"]}}, ["filtro"]),
     _f("listar_estoque_parado", "Itens parados com mais capital.", {"limite": _LIMITE}),
-    _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço."),
+    _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço. O cenário em_uso é o atual."),
     _f("criar_rascunho", "Cria o rascunho de um pedido para um fornecedor. Textos sem números.",
        {"fornecedor": _TEXTO, "ids": _LISTA, "justificativa": _TEXTO, "riscos": _LISTA,
         "pedido_ao_fornecedor": {"type": "string", "enum": ["nenhum", "antecipar_entrega"]}},
        ["fornecedor", "ids", "justificativa", "riscos", "pedido_ao_fornecedor"]),
     _f("segurar_sugestao", "Deixa uma sugestão fora dos pedidos, com o motivo (sem números).",
        {"id": _TEXTO, "motivo": _TEXTO}, ["id", "motivo"]),
-    _f("recomendar_nivel", "Recomenda um cenário do simulador (não muda os parâmetros).",
+    _f("recomendar_nivel", "Sua posição sobre o nível de serviço, obrigatória antes de concluir: outro cenário "
+       f"do simulador, ou '{MANTER}' para manter o atual. Não muda os parâmetros. Só depois de ler o resultado de "
+       "comparar_niveis_servico.",
        {"cenario": _TEXTO, "justificativa": _TEXTO}, ["cenario", "justificativa"]),
     _f("concluir", "Encerra a rodada com um resumo (sem números).", {"resumo": _TEXTO}, ["resumo"]),
 ]
@@ -63,7 +78,16 @@ class Ferramentas:
         self.seguradas: dict[str, str] = {}
         self.recomendacao: dict | None = None
         self.resumo: str | None = None
+        self._comparou = self._viu_cenarios = False
         self.codigos = set(contexto.cadastro["sku"]) | contexto.fornecedores
+
+    def nova_resposta(self) -> None:
+        """O modelo respondeu de novo: já leu o que foi devolvido até aqui."""
+        self._viu_cenarios = self._comparou
+
+    @property
+    def faltam_de_agora(self) -> list[str]:
+        return [i for i in self.c.agora_pendentes if i not in self.em_rascunho and i not in self.seguradas]
 
     @property
     def em_rascunho(self) -> set[str]:
@@ -158,6 +182,7 @@ class Ferramentas:
             **{k: num(c["compras_90_dias"][k]) for k in ("necessidade_total", "dentro_do_orcamento",
                                                          "fora_do_orcamento")}}
             for c in self.c.simulacao()["cenarios"]]
+        self._comparou = True
         return {"cenarios": cenarios}, f"{len(cenarios)} cenários comparados."
 
     def _criar_rascunho(self, a):
@@ -190,20 +215,32 @@ class Ferramentas:
         ident = a.get("cenario")
         if ident not in cenarios:
             raise ErroDeRegra(f"Cenário desconhecido. Use um destes: {', '.join(cenarios)}.")
+        if not self._viu_cenarios:
+            raise ErroDeRegra("Você ainda não leu os cenários. " + COMO_TOMAR_POSICAO)
         justificativa = self._texto(a.get("justificativa"), "justificativa")
+        falado = _sem_acentos(justificativa)
+        if not (_FALA_DE_CAIXA.search(falado) and _FALA_DE_FALTA.search(falado)):
+            raise ErroDeRegra("A justificativa precisa falar das duas coisas: o caixa (dinheiro parado em "
+                              "estoque) e o risco de faltar produto.")
         c = cenarios[ident]
+        manter = c["niveis"] == cenarios[MANTER]["niveis"]
         self.recomendacao = {"cenario": ident, "justificativa": justificativa, "niveis": c["niveis"],
-                             "em_uso": c["em_uso"], "total": {k: num(v) for k, v in c["total"].items()
+                             "em_uso": manter, "total": {k: num(v) for k, v in c["total"].items()
                                                               if k != "diferenca_vs_em_uso" and k != "skus"},
                              "diferenca_vs_em_uso": {k: num(v) for k, v in c["total"]["diferenca_vs_em_uso"].items()},
                              "compras_90_dias": {k: num(v) for k, v in c["compras_90_dias"].items()}}
-        return {"ok": True}, f"Cenário {ident} recomendado."
+        passo = "Manter o atual." if manter else f"Cenário {ident} recomendado."
+        return {"ok": True}, passo
 
     def _concluir(self, a):
         resumo = self._texto(a.get("resumo"), "resumo")
-        faltam = [i for i in self.c.agora_pendentes if i not in self.em_rascunho and i not in self.seguradas]
-        if faltam:
-            raise ErroDeRegra("Ainda não dá para concluir: estas compras de agora precisam entrar em um rascunho "
-                              f"ou ser seguradas com motivo: {', '.join(faltam)}.")
+        problemas = []
+        if faltam := self.faltam_de_agora:
+            problemas.append("estas compras de agora precisam entrar em um rascunho ou ser seguradas com "
+                             f"motivo: {', '.join(faltam)}.")
+        if self.recomendacao is None:
+            problemas.append("falta a sua posição sobre o nível de serviço. " + COMO_TOMAR_POSICAO)
+        if problemas:
+            raise ErroDeRegra("Ainda não dá para concluir: " + " Também: ".join(problemas))
         self.resumo = resumo
         return {"ok": True}, "Rodada concluída."

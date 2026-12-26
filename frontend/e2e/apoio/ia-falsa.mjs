@@ -10,11 +10,14 @@ const chamada = (nome, args, n) => ({
   function: { name: nome, arguments: JSON.stringify(args) },
 })
 
-/** 1ª resposta: pede as compras próximas. 2ª: monta um rascunho por fornecedor e conclui. */
+/** 1ª resposta: pede as compras próximas e os cenários. 2ª: monta um rascunho por fornecedor e conclui. */
 function responder({ messages }) {
   const respostas = messages.filter((m) => m.role === 'tool')
   if (!respostas.length) {
-    return [chamada('listar_compras', { grupo: 'proximas', limite: 50 }, 0)]
+    return [
+      chamada('listar_compras', { grupo: 'proximas', limite: 50 }, 0),
+      chamada('comparar_niveis_servico', {}, 1),
+    ]
   }
   const resumo = JSON.parse(messages[1].content.slice(messages[1].content.indexOf('\n') + 1))
   const proximas = JSON.parse(respostas[0].content).sugestoes
@@ -41,7 +44,7 @@ function responder({ messages }) {
           riscos: ['O fornecedor pode atrasar.'],
           pedido_ao_fornecedor: 'nenhum',
         },
-        n + 1,
+        n + 2,
       ),
     ),
     ...(sobra ? [chamada('segurar_sugestao', { id: sobra.id, motivo: 'Ainda é cedo.' }, 90)] : []),

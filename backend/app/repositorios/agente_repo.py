@@ -26,10 +26,15 @@ def contar_aprovados(sessao: Session, espaco_id: int, fora_da_assinatura: str | 
     return sessao.scalar(comando)
 
 
-def substituir_pendentes(sessao: Session, espaco_id: int) -> None:
-    sessao.execute(update(RascunhoPedidoModelo).where(RascunhoPedidoModelo.espaco_id == espaco_id,
-                                                      RascunhoPedidoModelo.status == "pendente")
-                   .values(status="substituido"))
+def substituir_pendentes(sessao: Session, espaco_id: int, com_as_sugestoes: list[str] | None = None) -> None:
+    """Sem a lista, todos os pendentes; com ela, só os que têm alguma dessas sugestões."""
+    consulta = update(RascunhoPedidoModelo).where(RascunhoPedidoModelo.espaco_id == espaco_id,
+                                                  RascunhoPedidoModelo.status == "pendente")
+    if com_as_sugestoes is not None:
+        consulta = consulta.where(RascunhoPedidoModelo.id.in_(
+            select(ItemRascunhoModelo.rascunho_id).where(ItemRascunhoModelo.espaco_id == espaco_id,
+                                                         ItemRascunhoModelo.sugestao_id.in_(com_as_sugestoes))))
+    sessao.execute(consulta.values(status="substituido"))
 
 
 def ultima_rodada(sessao: Session, espaco_id: int) -> RodadaAgenteModelo | None:

@@ -23,16 +23,28 @@ def concluir(resumo: str = "Pedidos preparados para revisão.") -> dict:
     return chamada("concluir", resumo=resumo)
 
 
+def comparar() -> dict:
+    return chamada("comparar_niveis_servico")
+
+
+def posicao(cenario: str = "por_classe", justificativa: str = "O caixa e o risco de falta ficam equilibrados.") -> dict:
+    """Precisa vir numa resposta depois de `comparar()`."""
+    return chamada("recomendar_nivel", cenario=cenario, justificativa=justificativa)
+
+
 def resumo_enviado(corpo: dict) -> dict:
     return json.loads(corpo["messages"][1]["content"].split("\n", 1)[1])
 
 
 def agora_e_concluir(corpo: dict) -> list:
-    """Roteiro padrão: um rascunho por fornecedor com as compras de agora, e conclui."""
+    """Roteiro padrão: consulta os cenários; depois, um rascunho por fornecedor com as compras de agora,
+    a posição sobre o nível e conclui."""
+    if not any(m["role"] == "tool" for m in corpo["messages"]):
+        return [comparar()]
     por_fornecedor = {}
     for x in resumo_enviado(corpo)["compras_agora"]:
         por_fornecedor.setdefault(x["fornecedor"], []).append(x["id"])
-    return [rascunho(f, ids) for f, ids in por_fornecedor.items()] + [concluir()]
+    return [rascunho(f, ids) for f, ids in por_fornecedor.items()] + [posicao(), concluir()]
 
 
 class ModeloFalso:

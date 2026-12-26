@@ -21,7 +21,7 @@ const FERRAMENTAS: Record<string, string> = {
   comparar_niveis_servico: 'Comparou níveis de serviço',
   criar_rascunho: 'Montou um rascunho',
   segurar_sugestao: 'Segurou uma compra',
-  recomendar_nivel: 'Recomendou um nível de serviço',
+  recomendar_nivel: 'Avaliou o nível de serviço',
   concluir: 'Concluiu',
   modelo: 'Resposta da IA',
   limite: 'Limite atingido',

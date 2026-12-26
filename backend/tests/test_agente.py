@@ -18,7 +18,8 @@ from app.dados.leitor import ARQUIVOS
 from app.modelos import AcaoEstoqueParadoModelo
 from app.servicos import carga_dados, parametros_servico
 from scripts.gerar_exemplo import PASTA_PADRAO
-from tests.modelo_falso import CHAVE, ModeloFalso, chamada, concluir, rascunho
+from tests.modelo_falso import (CHAVE, ModeloFalso, chamada, comparar, concluir, posicao,
+                                 rascunho)
 
 AGORA = "SKU-015#1"  # a única compra "agora" dos dados de exemplo (fornecedor F01)
 DIA = pd.Timestamp
@@ -101,7 +102,7 @@ def test_rodada_completa_com_todas_as_ferramentas(contexto):
          chamada("ver_pedidos_em_aberto", _id="p2", filtro="itens_parados"),
          chamada("listar_estoque_parado", limite=3), chamada("comparar_niveis_servico")],
         [rascunho("F01", [AGORA, proxima]), chamada("segurar_sugestao", id=fora, motivo="Fora do orçamento."),
-         chamada("recomendar_nivel", cenario="por_classe", justificativa="Manter o nível atual."), concluir()])
+         chamada("recomendar_nivel", cenario="por_classe", justificativa="Preserva o caixa sem aumentar a falta."), concluir()])
     assert r["status"] == "concluida" and r["chamadas"] == 2 and all(p["ok"] for p in r["passos"])
     (d,) = r["rascunhos"]
     normal, antecipada = d["itens"]
@@ -138,15 +139,15 @@ def test_mensagem_do_modelo_volta_como_veio(contexto):
     ({"id": "x", "type": "function", "function": {"name": "criar_rascunho", "arguments": "{ruim"}}, "JSON válido"),
 ])
 def test_erro_volta_ao_modelo_e_ele_corrige(contexto, pedido, trecho):
-    r, falso = rodar(contexto, [pedido], [rascunho("F01", [AGORA]), concluir()])
+    r, falso = rodar(contexto, [comparar(), pedido], [rascunho("F01", [AGORA]), posicao(), concluir()])
     assert trecho in erros_de(falso)
     assert r["status"] == "concluida" and r["chamadas"] == 2
     assert [x["ids"] for x in r["rascunhos"]] == [[AGORA]] and not r["seguradas"]
 
 
 def test_sugestao_nao_entra_em_dois_rascunhos(contexto):
-    r, falso = rodar(contexto, [rascunho("F01", [AGORA]), rascunho("F01", [AGORA]),
-                                chamada("segurar_sugestao", id=AGORA, motivo="Depois.")], [concluir()])
+    r, falso = rodar(contexto, [comparar(), rascunho("F01", [AGORA]), rascunho("F01", [AGORA]),
+                                chamada("segurar_sugestao", id=AGORA, motivo="Depois.")], [posicao(), concluir()])
     assert "já está em outro rascunho" in erros_de(falso) and "não pode ser segurada" in erros_de(falso)
     assert len(r["rascunhos"]) == 1
 
@@ -154,26 +155,26 @@ def test_sugestao_nao_entra_em_dois_rascunhos(contexto):
 def test_fora_do_orcamento_e_cedo_demais_sao_recusados(contexto):
     fora = do_grupo(contexto, "fora_do_orcamento", "F01")[0]
     cedo = next(i for i in do_grupo(contexto, "proximas", "F01") if contexto.itens[i]["antecipacao"] is None)
-    _, falso = rodar(contexto, [rascunho("F01", [AGORA, fora])], [rascunho("F01", [AGORA, cedo])],
-                     [rascunho("F01", [AGORA]), concluir()])
+    _, falso = rodar(contexto, [comparar(), rascunho("F01", [AGORA, fora])], [rascunho("F01", [AGORA, cedo])],
+                     [rascunho("F01", [AGORA]), posicao(), concluir()])
     assert "não cabe no orçamento" in erros_de(falso, 1) and "cedo demais" in erros_de(falso, 2)
 
 
 def test_compra_agora_esquecida_impede_concluir(contexto):
-    r, falso = rodar(contexto, [concluir()], [chamada("segurar_sugestao", id=AGORA, motivo="Confirmar antes."),
-                                              concluir()])
+    r, falso = rodar(contexto, [concluir(), comparar()],
+                     [chamada("segurar_sugestao", id=AGORA, motivo="Confirmar antes."), posicao(), concluir()])
     assert AGORA in erros_de(falso)
     assert r["status"] == "concluida" and r["seguradas"][0]["id"] == AGORA
 
 
 def test_concluir_vale_depois_das_outras_chamadas_da_mesma_resposta(contexto):
-    r, _ = rodar(contexto, [concluir(), rascunho("F01", [AGORA])])
-    assert r["status"] == "concluida" and r["chamadas"] == 1
+    r, _ = rodar(contexto, [comparar()], [concluir(), posicao(), rascunho("F01", [AGORA])])
+    assert r["status"] == "concluida" and r["chamadas"] == 2
 
 
 def test_ja_aprovada_nao_e_exigida_nem_entra_de_novo():
     c = Contexto(*entradas(), ja_aprovadas={AGORA})
-    r, falso = rodar(c, [rascunho("F01", [AGORA])], [concluir()])
+    r, falso = rodar(c, [comparar(), rascunho("F01", [AGORA])], [posicao(), concluir()])
     assert "já está em um rascunho aprovado" in erros_de(falso)
     assert r["status"] == "concluida" and not r["rascunhos"]
 
@@ -208,23 +209,75 @@ def test_codigos_podem_ter_numeros_nos_textos():
             texto_sem_numeros(ruim, "resumo", codigos)
 
 
-def test_limite_de_chamadas_nao_grava_rascunho(contexto):
-    r, falso = rodar(contexto, [rascunho("F01", [AGORA])], [chamada("listar_compras")])
+def test_limite_de_chamadas_sem_rascunho(contexto):
+    r, falso = rodar(contexto, [chamada("listar_compras")])
     assert len(falso.enviados) == r["chamadas"] == MAXIMO_CHAMADAS == 6
-    assert r["status"] == "incompleta" and r["rascunhos"] == [] and "limite" in r["explicacao"]
+    assert r["status"] == "incompleta" and r["rascunhos"] == [] and "Nenhum rascunho" in r["explicacao"]
+
+
+def test_chamadas_esgotadas_guardam_o_rascunho_pronto(contexto):
+    r, falso = rodar(contexto, [rascunho("F01", [AGORA])], [chamada("listar_compras")])
+    assert r["status"] == "incompleta" and r["chamadas"] == len(falso.enviados) == 6
+    assert [x["ids"] for x in r["rascunhos"]] == [[AGORA]] and r["rascunhos"][0]["itens"][0]["valor"] > 0
+    assert r["resumo"] is None and r["recomendacao"] is None
+    assert "foram guardados" in r["explicacao"]
+    assert "Faltou o resumo final e a posição sobre o nível de serviço." in r["explicacao"]
+
+
+def test_falha_temporaria_na_ultima_chamada_nao_perde_o_rascunho(contexto):
+    cinco = [[rascunho("F01", [AGORA])]] + [[chamada("listar_compras")]] * 4
+    r, _ = rodar(contexto, *cinco, 503)
+    assert r["status"] == "incompleta" and r["chamadas"] == 6 and len(r["rascunhos"]) == 1
+
+
+# ------------------------------------------------------------------ posição sobre o nível de serviço
+
+def test_concluir_sem_posicao_e_recusado_e_diz_o_que_falta(contexto):
+    r, falso = rodar(contexto, [rascunho("F01", [AGORA]), concluir()], [comparar()], [posicao(), concluir()])
+    assert "posição sobre o nível de serviço" in erros_de(falso, 1) and "comparar_niveis_servico" in erros_de(falso, 1)
+    assert r["status"] == "concluida" and r["chamadas"] == 3
+
+
+def test_recomendar_sem_ter_lido_os_cenarios_e_recusado(contexto):
+    r, falso = rodar(contexto, [comparar(), posicao(), rascunho("F01", [AGORA])], [posicao(), concluir()])
+    assert "ainda não leu os cenários" in erros_de(falso, 1) and r["status"] == "concluida"
+
+
+@pytest.mark.parametrize("porque", ["Preserva o caixa.", "Reduz o risco de falta.", "É o melhor."])
+def test_porque_precisa_falar_de_caixa_e_de_falta(contexto, porque):
+    r, falso = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(justificativa=porque)],
+                     [posicao(), concluir()])
+    assert "caixa" in erros_de(falso, 2) and "faltar produto" in erros_de(falso, 2) and r["status"] == "concluida"
+
+
+@pytest.mark.parametrize("cenario,manter,passo", [("por_classe", True, "Manter o atual."),
+                                                  ("uniforme_0.99", False, "Cenário uniforme_0.99 recomendado.")])
+def test_manter_o_atual_ou_recomendar_outro(contexto, cenario, manter, passo):
+    r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(cenario), concluir()])
+    assert r["recomendacao"]["cenario"] == cenario and r["recomendacao"]["em_uso"] is manter
+    assert passo in [p["resumo"] for p in r["passos"]]
+
+
+def test_primeira_mensagem_diz_de_quem_sao_as_proximas_listadas(contexto):
+    r = contexto.resumo()
+    assert r["proximas_mais_urgentes_sao_de"] == ["F01"]
+    assert {x["fornecedor"] for x in r["proximas_mais_urgentes"]} == {"F01"} and r["proximas_omitidas"] == 0
+    # F02 não tem compra agora: fica fora da lista, mas é contado à parte
+    assert r["proximas_de_fornecedores_sem_compra_agora"] == {"F02": 2}
 
 
 def test_resposta_sem_ferramenta_conta_e_e_lembrada(contexto):
-    r, falso = rodar(contexto, {"role": "assistant", "content": "Olá"}, [rascunho("F01", [AGORA]), concluir()])
-    assert r["chamadas"] == 2 and falso.enviados[1]["messages"][-1]["role"] == "user"
+    r, falso = rodar(contexto, {"role": "assistant", "content": "Olá"}, [comparar(), rascunho("F01", [AGORA])],
+                     [posicao(), concluir()])
+    assert r["chamadas"] == 3 and falso.enviados[1]["messages"][-1]["role"] == "user"
 
 
 # ------------------------------------------------------------------ provedor
 
 @pytest.mark.parametrize("falha", [503, httpx.ReadTimeout("x"), httpx.ConnectError("x")])
 def test_uma_nova_tentativa_em_falha_temporaria(contexto, falha):
-    r, falso = rodar(contexto, falha, [rascunho("F01", [AGORA]), concluir()])
-    assert r["status"] == "concluida" and r["chamadas"] == len(falso.enviados) == 2
+    r, falso = rodar(contexto, falha, [comparar(), rascunho("F01", [AGORA])], [posicao(), concluir()])
+    assert r["status"] == "concluida" and r["chamadas"] == len(falso.enviados) == 3
 
 
 @pytest.mark.parametrize("resposta,erro,tentativas", [
@@ -278,7 +331,7 @@ def test_nomes_observacoes_e_chave_nao_sao_enviados_nem_registrados(caplog):
         [chamada("listar_compras", limite=50), chamada("detalhar_skus", skus=list(skus["sku"][10:20])),
          chamada("ver_pedidos_em_aberto", filtro="itens_parados"), chamada("listar_estoque_parado"),
          chamada("comparar_niveis_servico"), chamada("segurar_sugestao", id=fora, motivo="Esperar.")],
-        [rascunho("F01", [AGORA]), concluir()])
+        [rascunho("F01", [AGORA]), posicao(), concluir()])
     with caplog.at_level(logging.DEBUG):
         r = executar(contexto, falso.cliente)
     assert r["status"] == "concluida" and all(p["ok"] for p in r["passos"][1:])

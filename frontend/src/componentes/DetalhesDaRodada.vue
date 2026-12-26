@@ -25,11 +25,19 @@ async function buscarNomes() {
 </script>
 
 <template>
-  <section v-if="rodada.status === 'concluida'" class="cartao" aria-labelledby="titulo-nivel">
+  <section v-if="rodada.status === 'concluida' || rodada.recomendacao" class="cartao" aria-labelledby="titulo-nivel">
     <h2 id="titulo-nivel">Nível de serviço recomendado pelo agente</h2>
     <template v-if="rodada.recomendacao">
-      <p><strong>{{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}</strong></p>
-      <p v-if="rodada.recomendacao.em_uso">Era o nível em uso na hora da preparação.</p>
+      <template v-if="rodada.recomendacao.em_uso">
+        <p><strong>Manter o atual</strong></p>
+        <p>
+          Nível em uso na hora da preparação:
+          {{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}.
+        </p>
+      </template>
+      <p v-else>
+        <strong>Mudar para {{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}</strong>
+      </p>
       <p><span class="ia">Texto da IA</span></p>
       <p class="livre">{{ rodada.recomendacao.justificativa }}</p>
       <p>
