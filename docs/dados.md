@@ -18,8 +18,8 @@ Todos em CSV, UTF-8, com datas no formato `AAAA-MM-DD`. A primeira linha é o ca
 - Pedido **em aberto** é a linha de `compras.csv` com `data_recebimento` vazia.
 - Os parâmetros (orçamento, nível de serviço etc.) não vão em CSV: são preenchidos na tela Parâmetros (rota `PUT /api/parametros`).
 
-O app não traz dados. Para testar, há um conjunto **fictício** completo (30 SKUs, 18 meses até 2026-06-30). **Os CSVs não ficam no
-repositório:** são criados em `dados_exemplo/` pelo script `scripts.gerar_exemplo` (ver [como gerar](rodar.md#passo-4-banco-e-dados-fictícios-opcional)).
+O app não traz dados. Para testar, há um conjunto **fictício** completo (30 SKUs, 18 meses até 2026-06-30). Há uma cópia pronta em
+[`exemplo/dados_ficticios.zip`](exemplo/dados_ficticios.zip). Os CSVs também podem ser criados em `dados_exemplo/` pelo script `scripts.gerar_exemplo` (ver [como gerar](rodar.md#passo-4-banco-e-dados-fictícios-opcional)).
 
 ## Limpeza dos dados
 

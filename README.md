@@ -16,9 +16,49 @@ Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não
 
 O app abre vazio. Cada visitante vê só os próprios dados.
 
-### 1. Gerar os dados fictícios
+### 1. Pegar os dados fictícios
 
-O repositório não traz os CSVs. Um script cria um conjunto inventado, sempre igual. Baixe o repositório e use uma das opções abaixo, na pasta do projeto.
+Baixe [`dados_ficticios.zip`](docs/exemplo/dados_ficticios.zip) e descompacte. Dentro há os 5 CSVs e um `LEIA-ME.txt` com os parâmetros. Tudo é inventado.
+
+### 2. Enviar os 5 CSVs
+
+Na tela **Arquivos**, envie os cinco de uma vez. Todos são necessários.
+
+| Arquivo | Colunas |
+|---|---|
+| `skus.csv` | `sku, marca, descricao, categoria, status, custo_unitario, preco_venda, fornecedor, unidade_compra, moq` |
+| `vendas_diarias.csv` | `sku, data, unidades_vendidas, receita` |
+| `estoque_diario.csv` | `sku, data, estoque_disponivel` |
+| `compras.csv` | `po_id, fornecedor, sku, data_pedido, data_recebimento, quantidade, unidade` |
+| `fornecedores.csv` | `fornecedor, nome_fornecedor` |
+
+Os valores aceitos e a limpeza dos dados estão em [docs/dados.md](docs/dados.md).
+
+### 3. Preencher os parâmetros
+
+Na tela **Parâmetros**, preencha e salve:
+
+| Campo | Valor |
+|---|---|
+| Orçamento de 90 dias | R$ 250.000,00 |
+| Custo de capital | 12% ao ano |
+| Armazenagem | 1% ao mês |
+| Desconto máximo | 30% |
+| Nível de serviço, classes A, B e C | 98%, 95% e 90% |
+| Limite de cobertura | 120 dias |
+| Período de revisão | 14 dias |
+| Campanha "Liquida Inverno" | 10/08/2026 a 17/08/2026 |
+| Campanha "Black Friday" | 20/11/2026 a 30/11/2026 |
+
+### 4. Ver os resultados e rodar o agente
+
+Abra **Visão geral** e as demais telas. Em **Preparar pedidos**, clique no botão, confirme o envio e aguarde. Pode levar alguns minutos.
+
+O app no ar tem limites: o agente roda poucas vezes por dia, e só alguns visitantes podem ter dados ao mesmo tempo. Se aparecer um aviso de limite, tente mais tarde.
+
+### Outra opção: gerar os dados por script
+
+O mesmo conjunto sai de um script, sempre igual. Baixe o repositório e use uma das formas abaixo, na pasta do projeto.
 
 Com [Docker](https://docs.docker.com/get-docker/) (Linux e macOS):
 
@@ -37,31 +77,7 @@ pip install -r requirements.txt
 python -m scripts.gerar_exemplo
 ```
 
-Os arquivos ficam na pasta `dados_exemplo/`, na raiz do projeto.
-
-### 2. Enviar os 5 CSVs
-
-Na tela **Arquivos**, envie os cinco de uma vez. Todos são necessários.
-
-| Arquivo | Colunas |
-|---|---|
-| `skus.csv` | `sku, marca, descricao, categoria, status, custo_unitario, preco_venda, fornecedor, unidade_compra, moq` |
-| `vendas_diarias.csv` | `sku, data, unidades_vendidas, receita` |
-| `estoque_diario.csv` | `sku, data, estoque_disponivel` |
-| `compras.csv` | `po_id, fornecedor, sku, data_pedido, data_recebimento, quantidade, unidade` |
-| `fornecedores.csv` | `fornecedor, nome_fornecedor` |
-
-Os valores aceitos e a limpeza dos dados estão em [docs/dados.md](docs/dados.md).
-
-### 3. Preencher os parâmetros
-
-Na tela **Parâmetros**, informe orçamento, custos, desconto máximo, níveis de serviço, prazos e campanhas. Há valores fictícios em [`dados_exemplo/parametros.json`](dados_exemplo/parametros.json). No arquivo, `0.12` é o mesmo que 12% na tela.
-
-### 4. Ver os resultados e rodar o agente
-
-Abra **Visão geral** e as demais telas. Em **Preparar pedidos**, clique no botão, confirme o envio e aguarde. Pode levar alguns minutos.
-
-O app no ar tem limites: o agente roda poucas vezes por dia, e só alguns visitantes podem ter dados ao mesmo tempo. Se aparecer um aviso de limite, tente mais tarde.
+Os arquivos ficam na pasta `dados_exemplo/`, na raiz do projeto. Os parâmetros saem em `dados_exemplo/parametros.json`.
 
 ## O que cada tela faz
 

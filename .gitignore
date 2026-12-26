@@ -11,3 +11,5 @@ __pycache__/
 
 # Arquivos compactados nunca vão para o repositório
 *.zip
+# Exceção: só os dados fictícios prontos para testar (saem de scripts.gerar_exemplo)
+!docs/exemplo/dados_ficticios.zip
