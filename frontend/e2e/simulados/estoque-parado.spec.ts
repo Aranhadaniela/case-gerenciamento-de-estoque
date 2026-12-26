@@ -69,6 +69,19 @@ test('topo com o valor sem decisão, abas e ordem por capital', async ({ page })
   expect(api.consultas).toEqual(['', '?decisao=para_decidir'])
 })
 
+for (const largura of [1280, 360]) {
+  test(`a ajuda fica ao lado de "Capital parado" em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 800 })
+    await abrir(page)
+    const texto = (await page.getByText(/^\s*Capital parado: R\$\s98/).boundingBox())!
+    const ajuda = (await botao(page, 'O que é capital parado?').boundingBox())!
+    const meio = ajuda.y + ajuda.height / 2
+    expect(meio).toBeGreaterThan(texto.y)
+    expect(meio).toBeLessThan(texto.y + texto.height)
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
+  })
+}
+
 test('excedente vazio no resumo: sem a frase', async ({ page }) => {
   await simularParado(page, [item()], (e) => (e.totais.excedente_total = null as never))
   await page.goto('/estoque-parado')
