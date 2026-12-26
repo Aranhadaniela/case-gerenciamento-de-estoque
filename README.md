@@ -8,6 +8,14 @@ Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não
 
 *Ajuda a decidir por onde começar: comprar o que vai faltar ou tratar o dinheiro parado.*
 
+## O que o app responde
+
+1. Quanto dinheiro está parado, e em quê?
+2. Quanto se deixou de vender por falta de estoque? (estimativa)
+3. O que comprar em 90 dias, quanto e até quando, dentro do orçamento?
+4. O que fazer com o estoque parado?
+5. Qual nível de serviço adotar?
+
 ## Como testar
 
 O app abre vazio. Cada visitante vê só os próprios dados.
@@ -228,7 +236,7 @@ npm install
 npm run dev
 ```
 
-## Limitações e próximos passos
+## Limitações e possíveis melhorias
 
 **Limitações**
 
@@ -239,8 +247,13 @@ npm run dev
 - Um código de produto com `/` não abre a ficha nem grava a decisão de estoque parado.
 - A conferência dos textos da IA é por palavras e não pega tudo. Por isso a pessoa revisa.
 
-**Próximos passos**
+**Possíveis melhorias**
 
-- Login e limite de pedidos.
-- Backup do banco e migrações.
-- Integração com o sistema de gestão (ERP).
+1. Integração com o ERP, para os dados entrarem sem CSV.
+2. Login, perfis e histórico de quem aprovou cada pedido.
+3. Modelo de IA próprio, em uma máquina virtual com GPU: os dados não sairiam para um serviço externo. O app já aceita outro modelo por configuração. Em troca, há custo fixo, manutenção e nova avaliação de qualidade.
+4. Comparar a venda prevista com a real e ajustar a previsão.
+5. Avisos de produto perto de faltar e de pedido atrasado.
+6. Um conjunto de casos para avaliar o agente antes de trocar de modelo.
+
+Também faltam: backup, migrações do banco e limite de pedidos.
