@@ -13,7 +13,7 @@ from app.calculo.constantes import (CARACTERES_DE_CONTROLE, DATA_MAXIMA, DATA_MI
 CASAS_GUARDADAS = 4  # Numeric(14, 4) e Numeric(6, 4): com mais casas, o banco arredonda sem avisar
 
 
-def _e_sobra_de_representacao(valor: float, arredondado: float) -> bool:
+def e_sobra_de_representacao(valor: float, arredondado: float) -> bool:
     """99.9 / 100 dá 0.9990000000000001: é 0.999. A folga é de poucas unidades do último bit."""
     return abs(valor - arredondado) <= 8 * math.ulp(valor)
 
@@ -22,14 +22,14 @@ def _tirar_sobra(valor):
     """Antes de conferir os limites, para 0.9990000000000001 não passar de 0.999."""
     if isinstance(valor, float) and math.isfinite(valor):
         arredondado = round(valor, CASAS_GUARDADAS)
-        if _e_sobra_de_representacao(valor, arredondado):
+        if e_sobra_de_representacao(valor, arredondado):
             return arredondado
     return valor
 
 
 def _cabe_nas_casas(valor: float) -> float:
     arredondado = round(valor, CASAS_GUARDADAS)
-    if not _e_sobra_de_representacao(valor, arredondado):
+    if not e_sobra_de_representacao(valor, arredondado):
         raise ValueError(f"use no máximo {CASAS_GUARDADAS} casas decimais")
     return arredondado
 

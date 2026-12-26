@@ -2,6 +2,7 @@
 import pandas as pd
 from sqlalchemy.orm import Session
 
+from app.calculo.constantes import MAX_INTEIRO
 from app.dados.leitor import ARQUIVOS, ler_arquivos
 from app.dados.limpeza import limpar
 from app.dados.validador import validar
@@ -29,6 +30,13 @@ def processar_detalhado(conteudos: dict[str, bytes]) -> dict:
         erros = [ErroDados(arquivo=ARQUIVOS["estoque"][0], linha=None,
                            motivo="nenhuma leitura de estoque válida (zero ou mais)",
                            como_corrigir="Envie estoque_diario.csv com pelo menos um saldo que não seja negativo.")]
+        return {"tabelas": None, "erros": erros, "alertas": [], "linhas_lidas": linhas_lidas,
+                "arquivos_lidos": set(lidas)}
+    # Os saldos de cada dia só existem depois do preenchimento: é neles que o limite do banco vale.
+    if (limpas["estoque"]["estoque_disponivel"] > MAX_INTEIRO).any():
+        erros = [ErroDados(arquivo=ARQUIVOS["compras"][0], linha=None,
+                           motivo="saldo de estoque calculado grande demais",
+                           como_corrigir="Confira as quantidades em compras.csv e estoque_diario.csv.")]
         return {"tabelas": None, "erros": erros, "alertas": [], "linhas_lidas": linhas_lidas,
                 "arquivos_lidos": set(lidas)}
     return {"tabelas": limpas, "erros": [], "alertas": alertas, "linhas_lidas": linhas_lidas,
