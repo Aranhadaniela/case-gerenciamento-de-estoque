@@ -30,10 +30,6 @@ onMounted(() => titulo.value?.focus())
       Há rascunhos para revisar. Uma preparação concluída substitui os pendentes e mantém os
       aprovados.
     </p>
-    <p>
-      Os aprovados ficam guardados, mas deixam de aparecer aqui depois de uma nova preparação: copie
-      antes as mensagens que ainda vai usar.
-    </p>
 
     <label class="caixa">
       <input v-model="confirmado" type="checkbox" :disabled="enviando" />

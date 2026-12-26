@@ -1,10 +1,10 @@
 """Entradas e saídas das rotas do agente."""
-from datetime import date, datetime
+from datetime import date
 from typing import Literal
 
 from pydantic import StrictBool
 
-from app.esquemas.base import Esquema
+from app.esquemas.base import DataHora, Esquema
 
 
 class PedidoDeRodada(Esquema):
@@ -49,7 +49,7 @@ class Rascunho(Esquema):
     riscos: list[str]
     pedido_ao_fornecedor: Literal["nenhum", "antecipar_entrega"]
     data_pedido: date
-    decidido_em: datetime | None
+    decidido_em: DataHora | None
     valor_total: float
     unidades_total: int
     custo_antecipacao_total: float
@@ -82,7 +82,7 @@ class RecomendacaoDeNivel(Esquema):
 
 class RodadaDoAgente(Esquema):
     id: int
-    iniciada_em: datetime
+    iniciada_em: DataHora
     duracao_segundos: float
     modelo: str
     status: Literal["concluida", "incompleta"]
@@ -93,6 +93,7 @@ class RodadaDoAgente(Esquema):
     passos: list[PassoDoAgente]
     rascunhos: list[Rascunho]
     pendentes_anteriores: list[Rascunho]
+    aprovados_anteriores: list[Rascunho]  # de rodadas anteriores, do mais recente para o mais antigo
     seguradas: list[SugestaoSegurada]
     recomendacao: RecomendacaoDeNivel | None
     ja_aprovadas: list[str]

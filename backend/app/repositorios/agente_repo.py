@@ -51,6 +51,14 @@ def pendentes_de_outras_rodadas(sessao: Session, espaco_id: int, rodada_id: int)
         RascunhoPedidoModelo.status == "pendente").order_by(RascunhoPedidoModelo.id)))
 
 
+def aprovados_de_outras_rodadas(sessao: Session, espaco_id: int, rodada_id: int) -> list[RascunhoPedidoModelo]:
+    """Os aprovados mais recentes primeiro."""
+    return list(sessao.scalars(select(RascunhoPedidoModelo).where(
+        RascunhoPedidoModelo.espaco_id == espaco_id, RascunhoPedidoModelo.rodada_id != rodada_id,
+        RascunhoPedidoModelo.status == "aprovado")
+        .order_by(RascunhoPedidoModelo.decidido_em.desc(), RascunhoPedidoModelo.id.desc())))
+
+
 def itens(sessao: Session, espaco_id: int, rascunho_id: int) -> list[dict]:
     linhas = sessao.scalars(select(ItemRascunhoModelo).where(ItemRascunhoModelo.espaco_id == espaco_id,
                                                              ItemRascunhoModelo.rascunho_id == rascunho_id))

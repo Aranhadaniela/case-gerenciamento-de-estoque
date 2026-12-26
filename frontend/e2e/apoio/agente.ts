@@ -60,6 +60,7 @@ export const rodada = (mudancas: Partial<RodadaDoAgente> = {}): RodadaDoAgente =
   ],
   rascunhos: [rascunho()],
   pendentes_anteriores: [],
+  aprovados_anteriores: [],
   seguradas: [],
   recomendacao: {
     cenario: 'uniforme_0.98',

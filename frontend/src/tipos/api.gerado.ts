@@ -1479,6 +1479,8 @@ export interface components {
             rascunhos: components["schemas"]["Rascunho"][];
             /** Pendentes Anteriores */
             pendentes_anteriores: components["schemas"]["Rascunho"][];
+            /** Aprovados Anteriores */
+            aprovados_anteriores: components["schemas"]["Rascunho"][];
             /** Seguradas */
             seguradas: components["schemas"]["SugestaoSegurada"][];
             recomendacao: components["schemas"]["RecomendacaoDeNivel"] | null;

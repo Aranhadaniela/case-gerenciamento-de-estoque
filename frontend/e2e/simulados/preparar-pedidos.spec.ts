@@ -108,6 +108,7 @@ test('com pendentes, avisa o que a nova preparação faz', async ({ page }) => {
   await abrir(page)
   await preparar(page).click()
   await expect(tela(page)).toContainText('substitui os pendentes e mantém os aprovados')
+  await expect(tela(page)).not.toContainText('copie')
 })
 
 test('resposta lenta e clique duplo: uma chamada, progresso e resultado anunciados', async ({
@@ -661,5 +662,68 @@ test.describe('tela de 360px', () => {
     await page.getByRole('button', { name: /^Ver mensagem/ }).click()
     await preparar(page).click()
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
+  })
+})
+
+const antigo = (mudancas = {}) =>
+  rascunho({
+    id: 9,
+    nome_fornecedor: 'Gama',
+    status: 'aprovado',
+    decidido_em: '2026-07-01T01:30:00Z',
+    ...mudancas,
+  })
+
+test('"Aprovados antes": recolhido, na ordem da API, com mensagem e descarte', async ({ page }) => {
+  await page.route(ROTA_MENSAGEM, (rota) => rota.fulfill({ json: { texto: 'Pedido antigo' } }))
+  await page.route(ROTA_RASCUNHO, (rota) =>
+    rota.fulfill({ json: antigo({ status: 'descartado' }) }),
+  )
+  await abrir(page, rodada({ aprovados_anteriores: [antigo(), antigo({ id: 3, nome_fornecedor: 'Delta' })] }))
+  const grupo = page.locator('details', { hasText: 'Aprovados antes' })
+  await expect(grupo.locator('article')).toHaveCount(2)
+  await expect(grupo.locator('article').first()).toBeHidden()
+  await grupo.locator('summary').click()
+  await expect(grupo.locator('h3')).toHaveText(['Gama (F01)', 'Delta (F01)'])
+  await expect(botao(page, 'Aprovar: Gama')).toHaveCount(0)
+  await botao(page, 'Ver mensagem: Gama').click()
+  await expect(page.getByRole('textbox')).toHaveValue('Pedido antigo')
+  await botao(page, 'Descartar: Gama').click()
+  await botao(page, 'Descartar pedido').click()
+  await expect(grupo.locator('.situacao')).toHaveText(['Descartado', 'Aprovado'])
+})
+
+test('descartar um aprovado antigo com os dados mudados: fica aprovado e explica', async ({
+  page,
+}) => {
+  await page.route(ROTA_RASCUNHO, (rota) =>
+    rota.fulfill({ status: 409, json: erroApi('rascunho_desatualizado') }),
+  )
+  await abrir(page, rodada({ aprovados_anteriores: [antigo()] }))
+  await page.getByText('Aprovados antes', { exact: true }).click()
+  await botao(page, 'Descartar: Gama').click()
+  await botao(page, 'Descartar pedido').click()
+  await expect(alerta(page)).toContainText('não pode mais ser descartado. Ele continua aprovado.')
+  await expect(page.locator('details .situacao')).toHaveText('Aprovado')
+  await expect(botao(page, 'Ver mensagem: Gama')).toBeVisible()
+})
+
+test('sem aprovados de antes, o grupo não aparece', async ({ page }) => {
+  await abrir(page)
+  await expect(tela(page)).not.toContainText('Aprovados antes')
+})
+
+test.describe('navegador em São Paulo, horário vindo em UTC', () => {
+  test.use({ timezoneId: 'America/Sao_Paulo' })
+
+  // 01:30 em UTC ainda é o dia anterior em São Paulo.
+  test('a hora e o dia são os de quem está vendo', async ({ page }) => {
+    await abrir(
+      page,
+      rodada({ iniciada_em: '2026-07-01T01:30:00Z', aprovados_anteriores: [antigo()] }),
+    )
+    await expect(tela(page)).toContainText(/Preparação de 30\/06\/2026,? 22:30\./)
+    await page.getByText('Aprovados antes', { exact: true }).click()
+    await expect(tela(page)).toContainText(/Aprovado em 30\/06\/2026,? 22:30\./)
   })
 })

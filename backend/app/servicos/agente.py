@@ -154,7 +154,9 @@ def ultima(sessao: Session, espaco_id: int) -> dict | None:
         "rascunhos": [_rascunho(sessao, r)
                       for r in agente_repo.rascunhos_da_rodada(sessao, espaco_id, rodada.id)],
         "pendentes_anteriores": [_rascunho(sessao, r) for r in
-                                 agente_repo.pendentes_de_outras_rodadas(sessao, espaco_id, rodada.id)]}
+                                 agente_repo.pendentes_de_outras_rodadas(sessao, espaco_id, rodada.id)],
+        "aprovados_anteriores": [_rascunho(sessao, r) for r in
+                                 agente_repo.aprovados_de_outras_rodadas(sessao, espaco_id, rodada.id)]}
 
 
 # ------------------------------------------------------------------ decisão e mensagem

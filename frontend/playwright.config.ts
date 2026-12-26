@@ -18,7 +18,8 @@ const iaFalsa = {
 }
 
 const api = {
-  env: { IA_FALSA_URL: 'http://127.0.0.1:8002/v1/' },
+  // TZ: o servidor em UTC, como costuma ser em produção; os testes de horário mudam o navegador.
+  env: { IA_FALSA_URL: 'http://127.0.0.1:8002/v1/', TZ: 'UTC' },
   command: `"${PYTHON}" -m scripts.api_teste`,
   cwd: PASTA_BACKEND,
   url: 'http://127.0.0.1:8001/api/situacao',

@@ -4,7 +4,13 @@ import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import DialogoSair from './DialogoSair.vue'
 import MensagemDoRascunho from './MensagemDoRascunho.vue'
-import { formatarData, formatarNumero, formatarReais, SEM_CALCULO } from '@/composables/formatos'
+import {
+  formatarData,
+  formatarDataHora,
+  formatarNumero,
+  formatarReais,
+  SEM_CALCULO,
+} from '@/composables/formatos'
 import { textoDaAntecipacao, textoDaSituacaoDoRascunho } from '@/composables/textosDoAgente'
 import { textoDaQuantidade } from '@/composables/textosDeCompras'
 import type { Rascunho } from '@/tipos/api'
@@ -38,6 +44,9 @@ async function descartar(sim: boolean) {
       {{ rascunho.nome_fornecedor }} ({{ rascunho.fornecedor }})
     </h3>
     <p class="situacao">{{ textoDaSituacaoDoRascunho(rascunho.status) }}</p>
+    <p v-if="rascunho.status === 'aprovado' && rascunho.decidido_em">
+      Aprovado em {{ formatarDataHora(rascunho.decidido_em) }}.
+    </p>
     <dl class="dados">
       <div>
         <dt>Valor total</dt>

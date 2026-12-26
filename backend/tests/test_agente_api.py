@@ -14,7 +14,8 @@ from app.repositorios import espaco_repo
 from app.rotas.agente import obter_cliente_ia
 from app.servicos import agente as servico
 from scripts.gerar_exemplo import PASTA_PADRAO
-from tests.auxiliares_api import CONFIRMA, configurar, criar_cliente, enviar_exemplo, sem_nan
+from tests.auxiliares_api import (CONFIRMA, configurar, criar_cliente, enviar_exemplo, outro_visitante,
+                                   sem_nan)
 from tests.banco_de_teste import apagar_foto, guardar, restaurar
 from tests.modelo_falso import ModeloFalso, agora_e_concluir, chamada, concluir, rascunho
 
@@ -350,3 +351,65 @@ def test_segunda_compra_so_e_aprovada_depois_da_primeira(cliente, banco):
     decidir(cliente, primeiro, "descartado", 409, "compra_posterior_aprovada")
     decidir(cliente, segundo, "descartado")
     decidir(cliente, primeiro, "descartado")
+
+
+# ------------------------------------------------------------------ aprovados de rodadas anteriores
+
+def aprovados(cliente):
+    return [d["id"] for d in cliente.get("/api/agente/rodadas/ultima").json()["aprovados_anteriores"]]
+
+
+def test_aprovado_continua_visivel_depois_de_outra_rodada(cliente):
+    primeiro = rodar(cliente)["rascunhos"][0]["id"]
+    decidir(cliente, primeiro, "aprovado")
+    assert aprovados(cliente) == []  # é da última rodada: já está em `rascunhos`
+
+    nova = rodar(cliente)
+    assert [d["id"] for d in nova["aprovados_anteriores"]] == [primeiro] == aprovados(cliente)
+    assert nova["aprovados_anteriores"][0]["status"] == "aprovado"
+    assert nova["rascunhos"] == [] and nova["pendentes_anteriores"] == []
+    assert cliente.get(f"/api/agente/rascunhos/{primeiro}/mensagem").status_code == 200
+    assert outro_visitante(cliente).get("/api/agente/rodadas/ultima").json() is None
+
+    decidir(cliente, primeiro, "descartado")
+    assert aprovados(cliente) == []
+
+
+def test_outro_visitante_com_rodada_propria_nao_ve_o_aprovado_alheio(cliente, motor_teste):
+    decidir(cliente, rodar(cliente)["rascunhos"][0]["id"], "aprovado")
+    rodar(cliente)
+    outro = outro_visitante(cliente)
+    enviar_exemplo(outro)
+    assert rodar(outro)["aprovados_anteriores"] == []
+
+
+def test_aprovados_do_mais_recente_para_o_mais_antigo_e_desatualizado(cliente, banco):
+    antigo = rodar(cliente)["rascunhos"][0]["id"]
+    decidir(cliente, antigo, "aprovado")
+    assert cliente.put("/api/parametros", json=parametros(orcamento_90_dias=60000)).status_code == 200
+    recente = rodar(cliente)["rascunhos"][0]["id"]  # dados novos: a compra entra de novo
+    decidir(cliente, recente, "aprovado")
+    rodar(cliente)
+    assert aprovados(cliente) == [recente, antigo]
+
+    with banco() as s:  # vale a hora da decisão, não a ordem de criação
+        s.get(RascunhoPedidoModelo, antigo).decidido_em = datetime.now() + timedelta(hours=1)
+        s.commit()
+    assert aprovados(cliente) == [antigo, recente]
+
+    decidir(cliente, antigo, "descartado", 409, "rascunho_desatualizado")
+    assert aprovados(cliente) == [antigo, recente]
+
+
+# ------------------------------------------------------------------ datas com hora
+
+def test_datas_com_hora_saem_com_fuso(cliente):
+    rodada = rodar(cliente)
+    decidido = decidir(cliente, rodada["rascunhos"][0]["id"], "aprovado")
+    situacao = cliente.get("/api/situacao").json()
+    for texto in (rodada["iniciada_em"], decidido["decidido_em"], situacao["ultima_carga"]["carregada_em"],
+                  situacao["espaco"]["expira_em"]):
+        lida = datetime.fromisoformat(texto)
+        assert lida.tzinfo is not None, texto
+    # o mesmo instante do relógio que gravou
+    assert abs(datetime.fromisoformat(rodada["iniciada_em"]) - datetime.now(timezone.utc)) < timedelta(minutes=2)

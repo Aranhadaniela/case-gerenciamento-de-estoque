@@ -59,7 +59,14 @@ const AO_DECIDIR: Record<string, string> = {
   rascunho_nao_encontrado: 'Este rascunho não existe mais. Atualize a tela.',
   api_desligada: 'Não deu para falar com o servidor. Atualize a tela para ver como ficou.',
 }
-export const textoAoDecidir = (erro: ErroApi) => AO_DECIDIR[erro.codigo] ?? erro.message
+/** `status`: o do rascunho quando a pessoa decidiu. */
+export function textoAoDecidir(erro: ErroApi, status?: Rascunho['status']) {
+  // Só o descarte se decide sobre um aprovado: dizer que ele continua assim.
+  if (erro.codigo === 'rascunho_desatualizado' && status === 'aprovado') {
+    return 'Os dados ou os parâmetros mudaram desde que este pedido foi preparado, e por isso ele não pode mais ser descartado. Ele continua aprovado.'
+  }
+  return AO_DECIDIR[erro.codigo] ?? erro.message
+}
 
 const contar = (n: number, um: string, varios: string) =>
   n === 1 ? `1 ${um}` : `${formatarNumero(n)} ${varios}`

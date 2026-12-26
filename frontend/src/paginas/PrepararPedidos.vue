@@ -102,12 +102,13 @@ async function decidir(rascunho: Rascunho, status: 'aprovado' | 'descartado') {
           ...atual,
           rascunhos: trocar(atual.rascunhos),
           pendentes_anteriores: trocar(atual.pendentes_anteriores),
+          aprovados_anteriores: trocar(atual.aprovados_anteriores),
         },
       }
     }
     anuncio.value = `Pedido para ${novo.nome_fornecedor}: ${textoDaSituacaoDoRascunho(novo.status).toLowerCase()}.`
   } catch (e) {
-    falhaDaDecisao.value = { id: rascunho.id, texto: textoAoDecidir(comoErroApi(e)) }
+    falhaDaDecisao.value = { id: rascunho.id, texto: textoAoDecidir(comoErroApi(e), rascunho.status) }
   } finally {
     decidindo.value = false
   }
@@ -253,6 +254,20 @@ const falhaDe = (r: Rascunho) =>
           />
         </template>
 
+        <details v-if="rodada.aprovados_anteriores.length" class="cartao">
+          <summary>Aprovados antes</summary>
+          <p>Pedidos aprovados em preparações anteriores, do mais recente para o mais antigo.</p>
+          <CartaoRascunho
+            v-for="r in rodada.aprovados_anteriores"
+            :key="r.id"
+            :rascunho="r"
+            :ocupado="decidindo || emAndamento"
+            :falha="falhaDe(r)"
+            @decidir="decidir(r, $event)"
+            @atualizar="atualizarTela"
+          />
+        </details>
+
         <DetalhesDaRodada :rodada="rodada" />
       </template>
     </template>
@@ -262,6 +277,11 @@ const falhaDe = (r: Rascunho) =>
 <style scoped>
 .cartao h2 {
   margin-top: 0;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 500;
 }
 
 .livre {
