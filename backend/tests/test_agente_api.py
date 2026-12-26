@@ -1,12 +1,10 @@
 """Rotas do agente no estoque_teste: gravação, marca de "em andamento", assinatura e decisões.
 Modelo falso e dados fictícios."""
-import io
 import json
 import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from app.banco import criar_fabrica_sessoes
@@ -19,6 +17,7 @@ from scripts.gerar_exemplo import PASTA_PADRAO
 from tests.auxiliares_api import (CONFIRMA, configurar, criar_cliente, enviar_exemplo, outro_visitante,
                                    sem_nan)
 from tests.banco_de_teste import apagar_foto, guardar, restaurar
+from tests.test_planilha import conferir_totais, tabela
 from tests.modelo_falso import (ModeloFalso, agora_e_concluir, chamada, comparar, concluir,
                                  posicao, rascunho)
 
@@ -508,13 +507,12 @@ def test_outro_visitante_nao_ve_a_marca(cliente):
 
 def test_planilha_diz_o_que_ja_foi_aprovado(cliente):
     pedido = rascunho_aprovado(cliente)
-    livro = load_workbook(io.BytesIO(cliente.get("/api/compras-sugeridas/planilha").content))
-    marcados = 0
-    for aba in ("Dentro do orçamento", "Fora do orçamento"):
-        cabecalho = [c.value for c in livro[aba][1]]
-        coluna = cabecalho.index("já aprovada")
-        marcados += sum(linha[coluna] == "sim" for linha in livro[aba].iter_rows(min_row=2, values_only=True))
-    assert marcados == len(pedido["itens"])
+    livro, _, _ = conferir_totais(cliente)  # o aprovado não soma em "pedir agora" nem em "programar"
+    detalhes, _ = tabela(livro["Detalhes"])
+    assert sum(l["Já aprovada"] == "sim" for l in detalhes) == len(pedido["itens"])
+    compras, _ = tabela(livro["O que comprar"], 2)
+    assert sum(l["Situação"] == "Já aprovada" for l in compras) == len(pedido["itens"])
+    assert "em compras aprovadas" in livro["Resumo"]["A3"].value
 
 
 def test_resumo_dos_passos_no_singular_e_no_plural(cliente):
