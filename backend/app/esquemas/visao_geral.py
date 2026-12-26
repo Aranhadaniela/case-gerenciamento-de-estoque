@@ -42,6 +42,7 @@ class CapitalPorMotivo(Esquema):
 class EstoqueParadoResumo(Esquema):
     skus_parados: int
     capital_parado: float
+    capital_para_decidir: float  # parte de capital_parado: pendente + em_analise
     excedente_valor: float
     custo_anual_manter: float
     decididos: int

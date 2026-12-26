@@ -3,7 +3,7 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
-from app.calculo.estoque_parado import MOTIVOS
+from app.calculo.estoque_parado import MOTIVOS, resumir_detalhe
 from app.calculo.posicao import skus_no_ponto_de_pedido
 from app.esquemas.parametros import Parametros
 from app.repositorios import acoes_repo
@@ -12,7 +12,7 @@ from app.servicos import estoque_parado as servico_parado
 from app.servicos import rupturas as servico_rupturas
 from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.listagens import (OBSERVACAO_COMPRAS, cadastro_com_classe, juntar_cadastro,
-                                    sugestoes_enriquecidas)
+                                    so_para_decidir, sugestoes_enriquecidas)
 
 OBSERVACAO_PONTO = (
     "Compara a posição atual (estoque mais pedidos em aberto) com o ponto de pedido fixo da etapa 2. Pode ser "
@@ -53,6 +53,7 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, acoes: dict | Non
     decididos = int((parados["acao_status"] == "decidido").sum())
     estoque_parado = {
         "skus_parados": tp["skus_parados"], "capital_parado": tp["capital_dos_skus_parados"],
+        "capital_para_decidir": resumir_detalhe(so_para_decidir(parados))["capital_dos_skus_parados"],
         "excedente_valor": tp["excedente_total"], "custo_anual_manter": tp["custo_anual_manter"],
         "decididos": decididos, "para_decidir": tp["skus_parados"] - decididos,
         "por_motivo": [{"motivo": m, "skus": tp["por_motivo"][m]["skus"], "capital": tp["por_motivo"][m]["capital"],

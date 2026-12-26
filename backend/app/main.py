@@ -60,6 +60,9 @@ def criar_app(frontend_url: str | None = None) -> FastAPI:
         except Exception:
             logging.getLogger("estoque.api").exception("Erro inesperado")  # o detalhe fica só no log
             r = resposta(500, "erro_interno", ERRO_INTERNO)
+        r.headers["X-Content-Type-Options"] = "nosniff"
+        r.headers["X-Frame-Options"] = "DENY"
+        r.headers["Referrer-Policy"] = "no-referrer"
         if request.url.path == "/api" or request.url.path.startswith("/api/"):
             r.headers["Cache-Control"] = "no-store"
         visitante = getattr(request.state, "visitante", None)

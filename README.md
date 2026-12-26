@@ -1,8 +1,8 @@
-# Decisão de estoque (backend)
+# Decisão de estoque
 
 Aplicativo que ajuda a decidir **o que fazer com o estoque** de um e-commerce de algumas centenas de SKUs,
-ativos e descontinuados. Este repositório tem só o **backend** (uma API em Python). O frontend ainda **não existe**
-(ver [Frontend](#frontend)).
+ativos e descontinuados. Este repositório tem o **backend** (`backend/`, uma API em Python) e o começo do
+**frontend** (`frontend/`, em Vue): por enquanto, as telas de envio dos arquivos e de parâmetros (ver [Frontend](#frontend)).
 
 Tudo o que o app mostra é **recalculado na hora** a partir dos dados carregados. Nenhum resultado de cálculo é salvo no banco (os
 rascunhos do [agente de IA](#10-agente-de-ia-rascunhos-de-pedidos) são documentos que a pessoa aprova, por isso são gravados).
@@ -202,17 +202,70 @@ e o detalhe fica só no terminal da API.
 
 ### Frontend
 
-**O frontend ainda não existe.** Ele será um projeto separado, em uma pasta própria (por exemplo `frontend/`), e chamará a
-API por **caminho relativo** (`fetch("/api/...")`): em desenvolvimento pelo proxy do Vite, e publicado no mesmo endereço.
-Para o navegador é a mesma origem, então o cookie funciona sem CORS com credenciais (que fica desligado).
+Precisa do **Node.js 24.15 ou mais novo** (ou 22.22.2+ da linha 22). Com a API no ar ([passo 5](#passo-5-subir-a-api-e-testar-em-docs)),
+em outro terminal:
 
-```js
-// vite.config.js
-export default { server: { proxy: { "/api": "http://127.0.0.1:8000" } } };
+```bash
+cd frontend
+npm install
+npm run dev        # abra http://localhost:5173
 ```
 
-`FRONTEND_URL` é o endereço que o navegador mostra (`http://localhost:5173` em desenvolvimento; o endereço público quando
-publicado): é o valor aceito na checagem de `Origin`.
+Abra sempre por **`http://localhost:5173`**: é o único endereço que a API aceita. Por `127.0.0.1:5173`, o envio é
+recusado. A porta é fixa; se estiver ocupada, o Vite não sobe. Em desenvolvimento por HTTP, use `COOKIE_SECURE=false`
+no `backend/.env` (ver `.env.example`).
+
+`npm run build` confere os tipos e gera `frontend/dist`.
+
+**Tipos da API:** `frontend/src/tipos/api.gerado.ts` é gerado a partir do `/openapi.json`, vai para o Git e não é
+editado à mão. Quando a API mudar, com ela ligada na porta 8000:
+
+```bash
+cd frontend
+npm run tipos
+```
+
+**Como está organizado** (`frontend/src`): `paginas/` (uma por tela), `componentes/`, `composables/` (buscam os dados e
+controlam carregando, erro e sucesso), `api/` (o único lugar com `fetch`), `tipos/`, `rotas/` e `estilos/`. O caminho é
+sempre página → composable → api → backend. O frontend não faz contas de estoque.
+
+As chamadas usam **caminho relativo** (`/api/...`): em desenvolvimento passam pelo proxy do Vite
+(`frontend/vite.config.ts`); publicado, o app e a API precisam ficar no mesmo endereço. Para o navegador é a mesma
+origem, então o cookie funciona sem CORS com credenciais (que fica desligado). `FRONTEND_URL` é o endereço que o
+navegador mostra: é o valor aceito na checagem de `Origin`.
+
+#### Testes de navegador (Playwright)
+
+Uma vez só, dentro de `frontend/`:
+
+```bash
+npm install
+npx playwright install chromium     # se o Linux reclamar de bibliotecas: sudo npx playwright install-deps chromium
+```
+
+Depois:
+
+```bash
+npm run e2e              # tudo: simulados e integração
+npm run e2e:simulados    # só os simulados: não precisa de Python, API nem banco
+npm run e2e:ver          # abre a interface do Playwright
+```
+
+Os testes sobem a própria API (porta **8001**, por `backend/scripts/api_teste.py`) e o próprio Vite (porta **5174**), e
+usam **só o banco `estoque_teste`**. Se uma dessas portas estiver ocupada, eles param. Não rode `python -m pytest` ao
+mesmo tempo: os dois usam o mesmo banco. Os CSVs fictícios são gerados em uma pasta temporária e apagados no fim.
+
+O `api_teste.py` pega do `backend/.env` apenas `DATABASE_URL_TESTE`, e usa o `.venv` de `backend/`. Se o `.venv` e o
+`.env` estiverem em **outra cópia do repositório**, informe os dois por variável de ambiente (ajuste o caminho):
+
+```bash
+export PYTHON_TESTE=/caminho/da/outra/copia/backend/.venv/bin/python
+export DATABASE_URL_TESTE="$(sed -n 's/^DATABASE_URL_TESTE=//p' /caminho/da/outra/copia/backend/.env)"
+npm run e2e
+```
+
+Estão em `frontend/e2e/`: `integracao/` (API de verdade), `simulados/` (respostas simuladas) e `apoio/`. Quando um teste
+falha, o print e o trace ficam em `frontend/test-results/` (`npx playwright show-trace caminho/do/trace.zip`).
 
 ---
 
@@ -310,8 +363,9 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 | `GET /api/agente/rascunhos/{id}/mensagem` | Texto do pedido para copiar. |
 
 Códigos de erro mais comuns: `403 origem_nao_permitida`, `404 sku_nao_encontrado`,
-`409 dados_nao_carregados` ou `parametros_ausentes`, `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
-no envio de dados), `409 envio_em_andamento`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
+`409 dados_nao_carregados`, `parametros_ausentes` ou `parametros_fora_dos_limites` (valor antigo que
+impede o cálculo: corrija em Parâmetros), `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
+no envio de dados), `409 envio_em_andamento` ou `espaco_apagado`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
 `500 erro_interno`. Toda resposta de `/api` sai com `Cache-Control: no-store`. A lista completa de campos de cada resposta está em `/docs`.
 
 ---
@@ -355,7 +409,17 @@ O app **valida tudo antes de gravar** e só grava se não houver nenhum erro (tu
 - campo obrigatório vazio, número ou data inválidos (data só como `AAAA-MM-DD`), `status` ou unidade fora dos valores aceitos;
 - `custo_unitario` ou `preco_venda` menores ou iguais a zero;
 - SKU ou fornecedor que não está no cadastro; chave repetida; mesma data de venda ou estoque com valores diferentes;
-- `data_recebimento` antes de `data_pedido`.
+- `data_recebimento` antes de `data_pedido`;
+- coluna repetida no cabeçalho, bytes nulos ou caracteres de controle;
+- valor grande demais para o banco (quantidades até 2.147.483.647 unidades, já convertidas de caixa; dinheiro até
+  9.999.999.999,9999) ou `custo_unitario`/`preco_venda` abaixo de 0,0001;
+- data fora de 2000-01-01 a 2100-12-31, mais de 3660 dias entre a venda ou leitura mais antiga e a mais recente, ou mais de
+  2.000.000 de linhas de estoque (SKUs × dias) depois do preenchimento;
+- nenhuma leitura de estoque válida (zero ou mais);
+- `sku`, `fornecedor` e `po_id` com mais de 64 caracteres, outros textos com mais de 1000, ou arquivo com mais de 2.000.000 de linhas.
+
+Os parâmetros também têm teto: `limite_cobertura_dias` e `periodo_revisao_dias` até 3650, datas de campanha de
+2000-01-01 a 2100-12-31, até 50 campanhas e nome de campanha até 200 caracteres.
 
 As mensagens de erro **nunca repetem o valor do dado**, só dizem onde está o problema.
 
@@ -421,7 +485,7 @@ Este app **não está pronto para a internet**. Antes disso, é preciso:
 
 **O que ficou de fora**
 
-- **Frontend** (ainda não existe).
+- **Telas do frontend** além de arquivos e parâmetros (ainda serão criadas).
 - **Login e controle de acesso** (o cookie só separa os espaços).
 - **Docker** (a instalação é manual, como acima).
 - **Filas e tarefas em segundo plano.**

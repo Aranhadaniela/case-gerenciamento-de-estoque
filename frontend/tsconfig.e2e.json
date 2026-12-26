@@ -1,0 +1,17 @@
+// Testes de navegador: rodam no Node e têm trechos que rodam na página (DOM).
+{
+  "extends": "@tsconfig/node26/tsconfig.json",
+  "include": ["e2e/**/*.ts", "src/tipos/*.ts", "src/composables/serieDoGrafico.ts"],
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "noEmit": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo"
+  }
+}

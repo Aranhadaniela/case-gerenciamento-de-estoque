@@ -2,6 +2,8 @@
 from datetime import date
 from typing import Literal
 
+from pydantic import field_validator
+
 from app.esquemas.base import Aviso, Esquema
 from app.esquemas.parametros import NiveisServico
 
@@ -44,6 +46,13 @@ class Cenario(Esquema):
     total: Metricas
     por_classe: dict[Literal["A", "B", "C"], Metricas]
     compras_90_dias: Compras90Dias
+
+    @field_validator("niveis", mode="before")
+    @classmethod
+    def _niveis_nao_sao_gravados(cls, niveis):
+        """A regra das casas decimais vale para o que se grava. O nível informado ao simulador pode ter
+        mais casas, e já foi conferido por `validar_nivel`."""
+        return NiveisServico.model_construct(**niveis) if isinstance(niveis, dict) else niveis
 
 
 class MaiorGanho(Esquema):

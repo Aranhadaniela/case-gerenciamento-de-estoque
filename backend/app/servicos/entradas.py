@@ -4,10 +4,11 @@ from typing import NamedTuple
 import pandas as pd
 from sqlalchemy.orm import Session
 
+from app.calculo.constantes import DATA_MAXIMA, DATA_MINIMA, MAX_PERIODO_REVISAO_DIAS
 from app.dados.limpeza import data_de_referencia
 from app.esquemas.parametros import Parametros
 from app.repositorios import dados_repo, parametros_repo
-from app.servicos.excecoes import DadosNaoCarregados, ParametrosAusentes
+from app.servicos.excecoes import DadosNaoCarregados, ParametrosAusentes, ParametrosForaDosLimites
 
 
 # Id que não existe (a numeração começa em 1): quem não tem espaço ou dados lê vazio.
@@ -29,7 +30,16 @@ def carregar_entradas(sessao: Session, escopo: Escopo) -> tuple[dict[str, pd.Dat
     parametros = parametros_repo.obter_parametros(sessao, escopo.espaco_id)
     if parametros is None:
         raise ParametrosAusentes()
+    _conferir_gravados(parametros)
     return tabelas, parametros
+
+
+def _conferir_gravados(p: Parametros) -> None:
+    """O que já está gravado é lido sem validar (ver parametros_repo). Um período de revisão enorme ou uma
+    campanha no ano 1 estouram as datas do cálculo: recusa com mensagem, em vez de erro 500."""
+    datas = [d for c in p.campanhas for d in (c.inicio, c.fim)]
+    if p.periodo_revisao_dias > MAX_PERIODO_REVISAO_DIAS or not all(DATA_MINIMA <= d <= DATA_MAXIMA for d in datas):
+        raise ParametrosForaDosLimites()
 
 
 def preparar(tabelas: dict[str, pd.DataFrame], parametros: Parametros

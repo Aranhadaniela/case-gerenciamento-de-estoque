@@ -1,0 +1,137 @@
+:root {
+  --cor-menu: #1c1c1c;
+  --cor-texto: #1c1c1c;
+  --cor-destaque: #d7d900;
+  --cor-principal: #c9126f;
+  --cor-link: #2659a5;
+  --cor-fundo: #f7f7f7;
+  --cor-cartao: #ffffff;
+  --cor-suave: #e9eff8;
+  --cor-aviso-fundo: #fef0cf;
+  --cor-aviso-texto: #6b4700;
+  --cor-borda: #e0e0e0;
+  --cor-foco: var(--cor-link);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: 'Poppins', system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--cor-link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+/* Recebem foco só por código, ao trocar de tela ou concluir uma ação. */
+main:focus,
+h1:focus {
+  outline: none;
+}
+
+button,
+.botao {
+  display: inline-block;
+  padding: 0.6rem 1.25rem;
+  border: 2px solid var(--cor-principal);
+  border-radius: 12px;
+  background: var(--cor-principal);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.secundario,
+.botao.secundario {
+  border-color: var(--cor-texto);
+  background: transparent;
+  color: var(--cor-texto);
+}
+
+button.discreto {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--cor-link);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.cartao {
+  margin-block: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-cartao);
+}
+
+.aviso {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--cor-aviso-fundo);
+  color: var(--cor-aviso-texto);
+}
+
+ul.aviso {
+  padding-left: 2rem;
+}
+
+/* Lista de "nome: valor", em colunas que se ajustam à largura. */
+.dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.dados dt {
+  font-size: 0.8125rem;
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
