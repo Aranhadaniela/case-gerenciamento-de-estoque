@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/e0278b1c-a58e-4ac3-9b77-76877ed63927
+
 # Decisão de estoque
 
 **App no ar (sem login):** https://case-gerenciamento-de-estoque-production.up.railway.app
