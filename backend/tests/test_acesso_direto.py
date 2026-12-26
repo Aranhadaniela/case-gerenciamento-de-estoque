@@ -11,10 +11,10 @@ ROTAS = [("GET", "/api/situacao"), ("GET", "/api/parametros"), ("GET", "/api/vis
          ("POST", "/api/dados"), ("PUT", "/api/parametros"), ("PUT", "/api/estoque-parado/{sku}"),
          ("POST", "/api/agente/rodadas"), ("GET", "/api/agente/rodadas/ultima"),
          ("PUT", "/api/agente/rascunhos/{rascunho_id}"), ("GET", "/api/agente/rascunhos/{rascunho_id}/mensagem"),
-         ("DELETE", "/api/espaco")]
+         ("DELETE", "/api/espaco"), ("GET", "/api/saude")]
 
 # Para quem chega sem cookie. O que não está aqui precisa de dados: 409 (rascunho: 404).
-SEM_DADOS = {("GET", "/api/situacao"): 200, ("GET", "/api/parametros"): 200, ("POST", "/api/dados"): 200,
+SEM_DADOS = {("GET", "/api/saude"): 200, ("GET", "/api/situacao"): 200, ("GET", "/api/parametros"): 200, ("POST", "/api/dados"): 200,
              ("PUT", "/api/parametros"): 200, ("GET", "/api/agente/rodadas/ultima"): 200,
              ("PUT", "/api/agente/rascunhos/{rascunho_id}"): 404,
              ("GET", "/api/agente/rascunhos/{rascunho_id}/mensagem"): 404, ("DELETE", "/api/espaco"): 204}

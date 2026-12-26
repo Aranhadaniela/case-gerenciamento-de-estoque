@@ -7,6 +7,7 @@ from app.dependencias import obter_sessao, obter_visitante
 from app.esquemas.agente import (DecisaoDoRascunho, MensagemDoPedido, PedidoDeRodada, Rascunho,
                                  RodadaDoAgente)
 from app.esquemas.base import ErroApi
+from app.fila import NA_FILA, UMA_RODADA
 from app.rotas.comum import ERRO_403, ERRO_422
 from app.servicos import agente
 from app.servicos.espacos import Visitante
@@ -31,7 +32,7 @@ ERROS_DA_RODADA = {
     422: _erro("entrada_invalida"), 502: _erro("ia_indisponivel"), 503: _erro("ia_nao_configurada")}
 
 
-@roteador.post("/rodadas", summary="Rodar o agente", response_model=RodadaDoAgente, responses=ERROS_DA_RODADA)
+@roteador.post("/rodadas", dependencies=[UMA_RODADA], summary="Rodar o agente", response_model=RodadaDoAgente, responses=ERROS_DA_RODADA)
 def rodar(pedido: PedidoDeRodada | None = None, sessao: Session = Depends(obter_sessao),
           visitante: Visitante = Depends(obter_visitante), cliente: ClienteIA = Depends(obter_cliente_ia)):
     """Exige confirmo_envio_ia = true. Envia à IA códigos, classes, datas e números e grava os rascunhos para revisão. Uma rodada por vez.
@@ -46,7 +47,7 @@ def ultima_rodada(sessao: Session = Depends(obter_sessao),
     return agente.ultima(sessao, visitante.escopo.espaco_id)
 
 
-@roteador.put("/rascunhos/{rascunho_id}", summary="Aprovar ou descartar um rascunho", response_model=Rascunho,
+@roteador.put("/rascunhos/{rascunho_id}", dependencies=[NA_FILA], summary="Aprovar ou descartar um rascunho", response_model=Rascunho,
               responses={**ERRO_403, **ERRO_404_RASCUNHO, **ERRO_422, 409: _erro(
                   "rascunho_desatualizado, rascunho_indisponivel, compra_anterior_pendente, "
                   "compra_posterior_aprovada, rodada_em_andamento ou dados_nao_carregados")})
@@ -55,7 +56,7 @@ def decidir(rascunho_id: int, decisao: DecisaoDoRascunho, sessao: Session = Depe
     return agente.decidir(sessao, visitante, rascunho_id, decisao.status)
 
 
-@roteador.get("/rascunhos/{rascunho_id}/mensagem", summary="Texto do pedido para copiar",
+@roteador.get("/rascunhos/{rascunho_id}/mensagem", dependencies=[NA_FILA], summary="Texto do pedido para copiar",
               response_model=MensagemDoPedido,
               responses={**ERRO_404_RASCUNHO, **ERRO_422,
                          409: _erro("rascunho_desatualizado ou rascunho_indisponivel")})

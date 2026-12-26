@@ -81,6 +81,27 @@ repositório:** são criados em `dados_exemplo/` pelo script `scripts.gerar_exem
 
 ## 2. Como rodar
 
+### Com Docker (o jeito mais curto)
+
+Precisa só do [Docker](https://docs.docker.com/get-docker/) com o Compose. Na pasta do projeto:
+
+```bash
+docker compose up --build -d --wait    # monta a imagem e sobe o app e um PostgreSQL só dele
+```
+
+Abra **http://localhost:8088**. O app pede os cinco CSVs. Para experimentar com dados fictícios, crie-os assim
+(Linux e macOS) e envie os de `dados_exemplo/` pela tela; depois, preencha a tela Parâmetros:
+
+```bash
+mkdir -p dados_exemplo
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/backend/scripts:/app/scripts:ro" -v "$PWD/dados_exemplo:/saida" app python -m scripts.gerar_exemplo /saida
+```
+
+Para desligar: `docker compose down` (os dados ficam) ou `docker compose down -v` (apaga o banco). O app usa a porta
+`8088` e o banco a `5443`, só nesta máquina. O agente de IA fica desligado.
+
+As instruções abaixo são para desenvolver, sem Docker.
+
 ### Requisitos
 
 - **Python 3.11 ou mais novo** (testado com 3.12).
@@ -130,8 +151,8 @@ Abra `backend/.env` e troque `TROQUE_A_SENHA` pela senha do passo 1. O arquivo `
 | `DATABASE_URL` | banco de uso (`estoque`) | sem padrão (obrigatória) |
 | `DATABASE_URL_TESTE` | banco dos testes (`estoque_teste`); o nome tem de terminar em `_teste` | sem padrão |
 | `FRONTEND_URL` | único endereço aceito pelo CORS e pela checagem de `Origin` | `http://localhost:5173` |
-| `API_PORT` | porta da API (o endereço é sempre `127.0.0.1`) | `8000` |
-| `MAX_UPLOAD_MB` | tamanho máximo de cada CSV enviado | `25` |
+| `API_PORT` | porta da API em desenvolvimento (o endereço é sempre `127.0.0.1`) | `8000` |
+| `MAX_UPLOAD_MB` | tamanho máximo de cada CSV enviado | `25` (container: `10`) |
 | `IA_BASE_URL` | endereço do modelo, no formato da OpenAI ([agente](#10-agente-de-ia-rascunhos-de-pedidos)) | Gemini |
 | `IA_MODELO` | nome do modelo | sem padrão (só para o agente) |
 | `IA_CHAVE` | chave do provedor | sem padrão (só para o agente) |
@@ -139,7 +160,7 @@ Abra `backend/.env` e troque `TROQUE_A_SENHA` pela senha do passo 1. O arquivo `
 | `IA_RODADAS_POR_ESPACO_DIA` | rodadas do agente por espaço, nas últimas 24 horas | `5` |
 | `IA_RODADAS_POR_DIA` | rodadas do agente somando todos os espaços, nas últimas 24 horas | `20` |
 | `ESPACO_HORAS` | validade de um espaço, contada do último uso | `24` |
-| `LIMITE_ESPACOS_COM_DADOS` | espaços com CSVs próprios ao mesmo tempo | `10` |
+| `LIMITE_ESPACOS_COM_DADOS` | espaços com CSVs próprios ao mesmo tempo | `10` (container: `5`) |
 | `COOKIE_SECURE` | cookie só por HTTPS. `false` **só** em desenvolvimento; publicado, precisa ser `true` | `true` (no `.env.example`: `false`) |
 
 ### Passo 4: banco e dados fictícios (opcional)
@@ -452,8 +473,8 @@ precisa comprar justamente o que está faltando. Por isso, demanda ou prazo desc
 ## 8. Segurança
 
 **Não há login, por escolha de escopo:** o app abre direto. O que separa os visitantes é o [cookie do espaço](#11-um-espaço-por-visitante):
-um não vê nem muda os dados do outro, mas quem tiver o cookie de alguém entra no espaço dessa pessoa. Por enquanto a API
-**só roda localmente**: sobe sempre em `127.0.0.1` (não dá para mudar por configuração).
+um não vê nem muda os dados do outro, mas quem tiver o cookie de alguém entra no espaço dessa pessoa. Em desenvolvimento
+(`app.servidor`), a API sobe sempre em `127.0.0.1`; só a entrada do container (`app.producao`) aceita pedidos de fora.
 
 **Para usar com dados reais em uma empresa, seria preciso acrescentar controle de acesso.**
 
@@ -466,17 +487,26 @@ O que a API faz hoje:
 - **Envio de arquivos:** cada CSV tem tamanho máximo (`MAX_UPLOAD_MB`).
 - **Erros:** todos no mesmo formato; o `500` devolve só uma mensagem genérica, e o detalhe fica no log do servidor.
 
-### O que falta antes de publicar na internet
+### Publicar (Railway)
 
-Este app **não está pronto para a internet**. Antes disso, é preciso:
+O [`Dockerfile`](Dockerfile) monta uma imagem só: a API serve as telas e `/api` no mesmo endereço. O HTTPS é do Railway.
 
-1. **HTTPS** (com `COOKIE_SECURE=true`). O app não faz HTTPS sozinho: precisa de um servidor na frente (proxy reverso) e de
-   um endereço público, que não fazem parte deste projeto.
-2. **Limites no proxy:** tamanho total do pedido e quantidade de pedidos por minuto. Espaços só com parâmetros não têm limite
-   de quantidade (são pequenos e vencem), e limpar o cookie ou apagar o espaço zera o limite do agente por espaço (o total
-   continua valendo).
-3. **Backup do banco** e plano de restauração.
-4. Decidir se `/docs` continua aberto.
+1. No mesmo projeto do app, crie o PostgreSQL.
+2. No serviço do app, gere o domínio público (porta `8000`).
+3. Crie as variáveis: `DATABASE_URL` (**segredo**; use a referência à URL interna do PostgreSQL), `FRONTEND_URL` (o
+   domínio, com `https://`), `COOKIE_SECURE=true` e `PORT=8000`. Para o agente, `IA_BASE_URL`, `IA_MODELO`, `IA_CHAVE`
+   (**segredo**) e `IA_PERMITIR_DADOS_PROPRIOS`. Os limites são opcionais.
+4. Defina o healthcheck como `/api/saude` e mantenha **uma instância só**.
+
+Os cálculos pesados rodam **um por vez** (`app/fila.py`), para a memória não somar; quem chega junto espera. A fila vale
+dentro de um processo: com mais instâncias ou processos, ela não vale entre eles. O app foi medido com 1 GB.
+
+### O que ainda falta
+
+- **Controle de acesso e limite de pedidos:** sem eles, qualquer pessoa com o endereço envia dados e, com a IA liberada,
+  gasta a cota.
+- **Backup do banco** e plano de restauração.
+- **Migração de tabelas:** se elas mudarem, o banco precisa ser recriado.
 
 ---
 

@@ -1,4 +1,5 @@
-"""Aplicação FastAPI. Rode com `python -m app.servidor` (sempre em 127.0.0.1)."""
+"""Aplicação FastAPI. Em desenvolvimento, `python -m app.servidor` (sempre em 127.0.0.1); no container,
+`python -m app.producao`."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -10,8 +11,9 @@ from app.config import obter_configuracoes
 from app.dependencias import COOKIE, fabrica_de_sessoes
 from app.documentacao import DESCRICAO, GRUPOS
 from app.erros_api import ERRO_INTERNO, registrar_tratadores, resposta
-from app.rotas import (agente, compras, dados, espaco, estoque_parado, parametros, rupturas, simulador, situacao, skus,
-                       visao_geral)
+from app.rotas import (agente, compras, dados, espaco, estoque_parado, parametros, rupturas, saude, simulador,
+                       situacao, skus, visao_geral)
+from app.telas import servir_telas
 
 SEGUNDOS_NO_DIA = 24 * 3600
 
@@ -74,9 +76,11 @@ def criar_app(frontend_url: str | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api")
     for modulo in (situacao, dados, parametros, visao_geral, compras, rupturas, estoque_parado, skus, simulador,
-                   agente, espaco):
+                   agente, espaco, saude):
         api.include_router(modulo.roteador)
     app.include_router(api)
+    if cfg.pasta_telas:
+        servir_telas(app, cfg.pasta_telas)
     return app
 
 

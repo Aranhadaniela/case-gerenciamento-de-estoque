@@ -7,6 +7,7 @@ from app.agente.cliente import ClienteIA, FalhaTemporaria
 from app.agente.contexto import Contexto
 from app.agente.ferramentas import DESCRICOES, Ferramentas
 from app.agente.regras import ErroDeRegra
+from app.fila import calculando
 
 log = logging.getLogger("estoque.agente")
 
@@ -86,8 +87,9 @@ def _o_que_ficou(ferramentas: Ferramentas) -> str:
 def executar(contexto: Contexto, cliente: ClienteIA, ao_passar=None, antes_de_chamar=None) -> dict:
     """`ao_passar(passo)` recebe cada passo; `antes_de_chamar()` roda antes de cada tentativa.
     Devolve status "concluida" ou "incompleta" (com os rascunhos já montados). Erros do provedor sobem."""
-    ferramentas = Ferramentas(contexto)
-    mensagens = primeiras_mensagens(contexto)
+    with calculando():  # a fila vale para cada cálculo, nunca para a espera pelo modelo
+        ferramentas = Ferramentas(contexto)
+        mensagens = primeiras_mensagens(contexto)
     passos, chamadas = [], 0
 
     def passo(ferramenta, ok, resumo):
@@ -126,7 +128,8 @@ def executar(contexto: Contexto, cliente: ClienteIA, ao_passar=None, antes_de_ch
         for n in sorted(range(len(pedidos)), key=lambda n: pedidos[n]["function"]["name"] == "concluir"):
             nome = pedidos[n]["function"]["name"]
             try:
-                resultado, resumo = ferramentas.executar(nome, _argumentos(pedidos[n]))
+                with calculando():
+                    resultado, resumo = ferramentas.executar(nome, _argumentos(pedidos[n]))
                 ok = True
             except ErroDeRegra as e:
                 resultado, resumo, ok = {"erro": str(e)}, str(e), False
