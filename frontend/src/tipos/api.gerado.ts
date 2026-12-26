@@ -100,7 +100,7 @@ export interface paths {
         };
         /**
          * Plano de compras
-         * @description Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que foi aprovado.
+         * @description Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que cabe no orçamento.
          *     `totais` é o geral; `totais_filtro` só das linhas mostradas.
          */
         get: operations["compras_sugeridas_api_compras_sugeridas_get"];
@@ -1431,6 +1431,10 @@ export interface components {
             };
             /** Em Uso */
             em_uso: boolean;
+            /** Niveis Do Simulador */
+            niveis_do_simulador?: {
+                [key: string]: number;
+            } | null;
             /** Total */
             total: {
                 [key: string]: number | null;

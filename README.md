@@ -574,6 +574,9 @@ digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como 
 - Antes de concluir, o agente lê os cenários do simulador e **toma posição sobre o nível de serviço**: outro cenário, ou
   manter o atual, com um porquê que fale de caixa e de risco de falta. O app recusa a conclusão sem isso. A conferência
   do porquê é simples (procura palavras sobre as duas coisas); se o argumento é bom, quem julga é a pessoa.
+- O agente recebe qual cenário o Simulador recomenda (maior ganho líquido). Se a posição dele for outra, a tela e o
+  script mostram essa indicação em uma linha escrita pelo código, e as instruções pedem que ele explique a diferença.
+  Das compras fora do orçamento, ele recebe só a contagem por motivo.
 - As instruções pedem que cada justificativa e cada risco citem o SKU ou o fornecedor e o fato dos dados que os sustenta.
   Isso **não é conferido** pelo app.
 - No máximo **6 chamadas** ao modelo por rodada (a nova tentativa após falha temporária conta). Se acabarem, a rodada

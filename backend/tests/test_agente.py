@@ -360,3 +360,29 @@ def test_mensagem_pede_entrega_antes_do_fim_do_estoque():
 def test_mensagem_nao_promete_data_impossivel(acaba):
     texto = montar_mensagem("F1", "Forn", "2026-07-01", "antecipar_entrega", [_item(data_estoque_acaba=acaba)])
     assert "o quanto antes" in texto and "antes de" not in texto.replace("o quanto antes", "")
+
+
+# ------------------------------------------------------------------ o Simulador e o orçamento
+
+def test_o_agente_recebe_o_cenario_do_simulador_e_o_criterio(contexto):
+    _, falso = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(), concluir()])
+    visto = json.loads(falso.enviados[1]["messages"][-1]["content"])["indicado_pelo_simulador"]
+    assert visto["cenario"] == contexto.simulacao()["maior_ganho_liquido"]["id"] == "uniforme_0.99"
+    assert "ganho líquido" in visto["criterio"] and not any(c.isdigit() for c in visto["criterio"])
+
+
+@pytest.mark.parametrize("cenario,do_simulador", [("uniforme_0.99", None),
+                                                  ("por_classe", {"A": 0.99, "B": 0.99, "C": 0.99}),
+                                                  ("uniforme_0.95", {"A": 0.99, "B": 0.99, "C": 0.99})])
+def test_posicao_guarda_o_que_o_simulador_indica_so_quando_difere(contexto, cenario, do_simulador):
+    r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(cenario), concluir()])
+    assert r["recomendacao"]["niveis_do_simulador"] == do_simulador
+
+
+def test_compras_fora_vao_so_contadas_por_motivo(contexto):
+    r = contexto.resumo()
+    contagem = r["orcamento_90_dias"]["compras_fora_por_motivo"]
+    assert set(contagem) == {"nao_cabe_no_saldo", "depende_da_compra_anterior", "margem_negativa_ou_zero"}
+    assert sum(contagem.values()) == len(do_grupo(contexto, "fora_do_orcamento")) == 75
+    assert contagem["nao_cabe_no_saldo"] > 0 and contagem["depende_da_compra_anterior"] > 0
+    assert "motivo_orcamento" not in json.dumps(r)  # a lista não vai

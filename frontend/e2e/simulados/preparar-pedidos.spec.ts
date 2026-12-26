@@ -774,3 +774,18 @@ test('incompleta com pedido pronto: mostra o pedido, a explicação e o nível',
   await expect(botao(page, 'Aprovar: Fornecedor Alfa')).toBeVisible()
   await expect(tela(page)).toContainText('Nível de serviço recomendado pelo agente')
 })
+
+for (const { nome, niveis, linha } of [
+  { nome: 'para todos', niveis: { A: 0.99, B: 0.99, C: 0.99 }, linha: 'O Simulador indica 99% para todos, pelo maior ganho líquido.' },
+  { nome: 'por classe', niveis: { A: 0.98, B: 0.95, C: 0.9 }, linha: 'O Simulador indica por classe: A 98%, B 95%, C 90%, pelo maior ganho líquido.' },
+  { nome: 'igual ao do Simulador', niveis: null, linha: null },
+]) {
+  test(`linha do Simulador: ${nome}`, async ({ page }) => {
+    const r = rodada()
+    await abrir(page, rodada({ recomendacao: { ...r.recomendacao!, niveis_do_simulador: niveis } }))
+    const nivel = page.getByRole('region', { name: 'Nível de serviço recomendado pelo agente' })
+    await expect(nivel).toContainText('98% para todos')
+    if (linha) await expect(nivel).toContainText(linha)
+    else await expect(nivel).not.toContainText('O Simulador indica')
+  })
+}

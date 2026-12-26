@@ -117,6 +117,11 @@ test('rodar, aprovar, ver a mensagem, descartar, recarregar e ficar desatualizad
     await expect(pedidos.nth(i).locator('tbody tr')).toHaveCount(d.itens.length)
   }
 
+  // A IA falsa escolhe noventa e oito; o Simulador, noventa e nove: a tela diz a diferença.
+  await expect(page.getByRole('main')).toContainText(
+    'O Simulador indica 99% para todos, pelo maior ganho líquido.',
+  )
+
   const [primeiro, segundo] = [r.rascunhos[0]!, r.rascunhos[1]!]
   await page.getByRole('button', { name: `Aprovar: ${primeiro.nome_fornecedor}` }).click()
   await expect(pedidos.nth(0).locator('.situacao')).toHaveText(/^Aprovado em /)

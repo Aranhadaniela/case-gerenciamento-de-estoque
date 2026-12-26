@@ -5,6 +5,7 @@ códigos de SKU e de fornecedor, classe, datas, números e códigos fixos do pr�
 descrição, categoria, nome de fornecedor, nome de campanha, número do pedido de compra (po_id) e
 observações digitadas nunca entram."""
 import math
+from collections import Counter
 
 import pandas as pd
 
@@ -15,7 +16,7 @@ from app.esquemas.parametros import Parametros
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import simulador as servico_simulador
-from app.servicos.listagens import cadastro_com_classe, sugestoes_enriquecidas
+from app.servicos.listagens import CODIGO_MOTIVO_ORCAMENTO, cadastro_com_classe, sugestoes_enriquecidas
 
 PROXIMAS_NO_RESUMO = 30
 
@@ -74,6 +75,7 @@ class Contexto:
                 "valor": float(r["valor"]), "margem_protegida": float(r["margem_protegida"]),
                 "data_estoque_acaba": None if pd.isna(r["data_estoque_acaba"]) else r["data_estoque_acaba"],
                 "chega_depois_da_falta": bool(r["chega_depois_da_falta"]), "alertas": list(r["alertas"]),
+                "motivo_orcamento": CODIGO_MOTIVO_ORCAMENTO.get(r["motivo_orcamento"]),  # só a contagem vai ao modelo
                 "antecipacao": antecipacao}
         return itens
 
@@ -152,6 +154,8 @@ class Contexto:
                 f["fora_do_orcamento"] += 1
             else:
                 f["proximas_que_podem_entrar" if x["antecipacao"] else "outras_proximas"] += 1
+        motivos = Counter(x["motivo_orcamento"] for i, x in self.itens.items()
+                          if x["grupo"] == GRUPO_FORA and i not in self.ja_aprovadas)
         parados = self.parado["detalhe"][self.parado["detalhe"]["situacao"] == "parado"]
         aberto = totais["pedidos_em_aberto"]
         return {
@@ -163,7 +167,8 @@ class Contexto:
             "orcamento_90_dias": {
                 "total": num(totais["orcamento"]), "dentro": num(totais["dentro_do_orcamento"]),
                 "saldo": num(totais["saldo"]), "fora": num(totais["fora_do_orcamento"]),
-                "margem_em_risco": num(totais["margem_em_risco"])},
+                "margem_em_risco": num(totais["margem_em_risco"]),
+                "compras_fora_por_motivo": {m: motivos[m] for m in CODIGO_MOTIVO_ORCAMENTO.values()}},
             "sugestoes_por_fornecedor": por_fornecedor,
             "compras_agora": [self.item_para_modelo(i) for i in agora],
             "proximas_mais_urgentes": [self.item_para_modelo(i) for i in proximas[:PROXIMAS_NO_RESUMO]],

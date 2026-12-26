@@ -24,18 +24,27 @@ Regras:
 - Toda compra do grupo "agora" termina em um rascunho ou segurada com motivo.
 - Um rascunho tem um só fornecedor. Só entram ids com pode_entrar_no_pedido verdadeiro.
 - A segunda compra de um SKU só entra se a primeira estiver em um rascunho ou já aprovada.
+- pedido_ao_fornecedor é 'nenhum' na maioria dos pedidos. Use 'antecipar_entrega' só se algum id do rascunho \
+chegar depois de o estoque acabar: olhe chega_depois_da_falta e, se o item tiver se_antecipar, o que está dentro dele.
 - proximas_mais_urgentes traz só os fornecedores com compra agora, porque antecipar serve para juntar pedidos. As \
 próximas dos outros estão em proximas_de_fornecedores_sem_compra_agora e podem ser vistas com listar_compras. \
 Antecipá-las não junta pedido nenhum: só faça isso se um dado justificar.
 - Antes de concluir, chame comparar_niveis_servico, leia os cenários e, numa resposta seguinte, tome posição com \
 recomendar_nivel: outro cenário, ou manter o atual (o cenário com em_uso verdadeiro). O porquê fala das duas \
-coisas: o caixa preso em estoque e o risco de faltar produto.
+coisas: o caixa preso em estoque e o risco de faltar produto. Ele compara o cenário escolhido com uma alternativa: \
+o que se ganha e o que se perde em caixa e em risco de falta.
+- comparar_niveis_servico diz em indicado_pelo_simulador qual cenário o Simulador recomenda e o critério. Se você \
+escolher outro, o porquê explica por que não seguiu o Simulador. Não cite o nome nem o percentual do cenário no \
+texto: escreva, por exemplo, "um nível mais alto".
 - A justificativa de cada rascunho e cada risco citam o SKU ou o fornecedor e o fato dos dados que os sustenta. \
 Exemplos de fatos: o estoque acaba antes da chegada prevista, ou pouco depois dela; o fornecedor tem pedido \
 atrasado ou prazo que varia muito; a compra depende da anterior do mesmo produto. Sem um fato nos dados, não \
 aponte o risco: a lista de riscos pode ficar vazia.
-- O resumo de concluir diz o que foi feito e qual é o principal risco. Se houver compras fora do orçamento, diz \
-também que elas existem e o que isso significa: não cabem no orçamento atual, e esses produtos podem faltar.
+- O resumo de concluir tem sempre, nesta ordem: o que foi feito; uma frase que começa com "O principal risco é" e \
+cita o SKU ou o fornecedor e o fato (se nenhum dado apontar risco, diga isso nessa frase); e, se houver compras fora \
+do orçamento, que elas existem e o que isso significa: esses produtos podem faltar.
+- compras_fora_por_motivo conta por que ficaram fora. Aumentar o orçamento pode ajudar as que não cabem no saldo e \
+as que dependem da anterior, mas não resolve as de margem zero ou negativa, nem as que dependem de uma delas.
 - Nos textos, NUNCA escreva números: nem em algarismos, nem por extenso (nada de quantidades, valores, datas, \
 prazos ou percentuais por extenso). Só códigos de SKU e de fornecedor podem aparecer como estão. Não escreva ids.
 - Você tem no máximo {maximo} respostas nesta rodada. Chame várias ferramentas de uma vez: na primeira, peça os \

@@ -10,6 +10,9 @@ import type { NiveisServico, RodadaDoAgente } from '@/tipos/api'
 
 defineProps<{ rodada: RodadaDoAgente }>()
 
+const noMeioDaFrase = (niveis: object) =>
+  nomeDosNiveis(niveis as NiveisServico).replace(/^Por/, 'por')
+
 // Os nomes dos produtos, buscados só quando os passos são abertos. Sem eles, ficam os códigos.
 const nomes = shallowRef<ReadonlyMap<string, string>>(new Map())
 let buscados = false
@@ -37,6 +40,10 @@ async function buscarNomes() {
       </template>
       <p v-else>
         <strong>Mudar para {{ nomeDosNiveis(rodada.recomendacao.niveis as unknown as NiveisServico) }}</strong>
+      </p>
+      <p v-if="rodada.recomendacao.niveis_do_simulador">
+        O Simulador indica {{ noMeioDaFrase(rodada.recomendacao.niveis_do_simulador) }}, pelo maior
+        ganho líquido.
       </p>
       <p><span class="ia">Texto da IA</span></p>
       <p class="livre">{{ rodada.recomendacao.justificativa }}</p>

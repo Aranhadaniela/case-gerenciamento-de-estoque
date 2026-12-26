@@ -522,3 +522,10 @@ def test_resumo_dos_passos_no_singular_e_no_plural(cliente):
            [posicao(), concluir()])
     resumos = [p["resumo"] for p in rodar(cliente)["passos"]]
     assert resumos[:2] == ["1 produto detalhado.", "Rascunho para o Fornecedor F01 com 1 compra."]
+
+
+def test_rodada_gravada_leva_o_que_o_simulador_indica(cliente):
+    rodada = rodar(cliente)  # o roteiro padrão mantém o atual, que não é o do Simulador
+    assert rodada["recomendacao"]["niveis_do_simulador"] == {"A": 0.99, "B": 0.99, "C": 0.99}
+    modelo(cliente, [comparar()], [rascunho("F01", [AGORA]), posicao("uniforme_0.99"), concluir()])
+    assert rodar(cliente)["recomendacao"]["niveis_do_simulador"] is None

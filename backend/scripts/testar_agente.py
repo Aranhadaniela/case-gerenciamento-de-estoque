@@ -21,6 +21,12 @@ def _passo(p: dict) -> None:
     print(f"  [chamada {p['chamada']}] {p['ferramenta']}{'' if p['ok'] else ' (ERRO)'}: {p['resumo']}", flush=True)
 
 
+def _niveis(n: dict) -> str:
+    if len(set(n.values())) == 1:
+        return f"{nome_do_nivel(n['A'])} para todos"
+    return "por classe: " + ", ".join(f"{c} {nome_do_nivel(v)}" for c, v in n.items())
+
+
 def mostrar_resultado(r: dict, contexto: Contexto) -> None:
     print(f"\nStatus: {r['status']} | chamadas gastas: {r['chamadas']} de {MAXIMO_CHAMADAS}")
     if r["explicacao"]:
@@ -44,12 +50,13 @@ def mostrar_resultado(r: dict, contexto: Contexto) -> None:
         print(f"\nSegurada {s['id']} ({_reais(s['valor'])}): {s['motivo']}")
     if r["recomendacao"]:
         x = r["recomendacao"]
-        n = x["niveis"]
-        nome = (f"{nome_do_nivel(n['A'])} para todos" if len(set(n.values())) == 1 else
-                "por classe: " + ", ".join(f"{c} {nome_do_nivel(v)}" for c, v in n.items()))
+        nome = _niveis(x["niveis"])
         posicao = "MANTER O ATUAL" if x["em_uso"] else "MUDAR para"
         print(f"\nNível de serviço: {posicao} ({nome}) | capital {_reais(x['total']['capital'])} | margem perdida "
-              f"em 90 dias {_reais(x['total']['margem_perdida_90d'])}\n{x['justificativa']}")
+              f"em 90 dias {_reais(x['total']['margem_perdida_90d'])}")
+        if x["niveis_do_simulador"]:
+            print(f"O Simulador indica {_niveis(x['niveis_do_simulador'])}, pelo maior ganho líquido.")
+        print(x["justificativa"])
 
 
 def principal(argv: list[str]) -> int:

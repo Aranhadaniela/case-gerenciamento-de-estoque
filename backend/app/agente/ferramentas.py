@@ -16,6 +16,8 @@ MANTER = "por_classe"  # o cenário com os níveis em uso
 # A justificativa do nível fala das duas coisas. Conferência larga de propósito: só barra o que omite uma.
 _FALA_DE_CAIXA = re.compile(r"caixa|capital|dinheiro|custo|invest")
 _FALA_DE_FALTA = re.compile(r"falt|ruptura|perd")
+CRITERIO_DO_SIMULADOR = ("maior ganho líquido estimado por ano em relação a noventa por cento para todos: margem "
+                         "protegida a mais, menos o custo de manter o estoque extra")
 COMO_TOMAR_POSICAO = ("Consulte os cenários com comparar_niveis_servico e, na resposta seguinte, chame "
                       f"recomendar_nivel com um deles ('{MANTER}' mantém o atual) e um porquê que fale do caixa "
                       "e do risco de faltar produto.")
@@ -44,8 +46,11 @@ DESCRICOES = [
     _f("ver_pedidos_em_aberto", "Pedidos já feitos e ainda não recebidos: atrasados, ou de itens parados.",
        {"filtro": {"type": "string", "enum": ["atrasados", "itens_parados"]}}, ["filtro"]),
     _f("listar_estoque_parado", "Itens parados com mais capital.", {"limite": _LIMITE}),
-    _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço. O cenário em_uso é o atual."),
-    _f("criar_rascunho", "Cria o rascunho de um pedido para um fornecedor. Textos sem números.",
+    _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço. O cenário em_uso é o atual; "
+       "indicado_pelo_simulador diz qual o Simulador recomenda, e por qual critério."),
+    _f("criar_rascunho", "Cria o rascunho de um pedido para um fornecedor. Textos sem números. "
+       "pedido_ao_fornecedor é 'nenhum', a não ser que algum dos ids chegue depois de o estoque acabar (em item "
+       "com se_antecipar, vale o chega_depois_da_falta de dentro dele); só então pode ser 'antecipar_entrega'.",
        {"fornecedor": _TEXTO, "ids": _LISTA, "justificativa": _TEXTO, "riscos": _LISTA,
         "pedido_ao_fornecedor": {"type": "string", "enum": ["nenhum", "antecipar_entrega"]}},
        ["fornecedor", "ids", "justificativa", "riscos", "pedido_ao_fornecedor"]),
@@ -55,7 +60,7 @@ DESCRICOES = [
        f"do simulador, ou '{MANTER}' para manter o atual. Não muda os parâmetros. Só depois de ler o resultado de "
        "comparar_niveis_servico.",
        {"cenario": _TEXTO, "justificativa": _TEXTO}, ["cenario", "justificativa"]),
-    _f("concluir", "Encerra a rodada com um resumo (sem números).", {"resumo": _TEXTO}, ["resumo"]),
+    _f("concluir", "Encerra a rodada com um resumo (sem números), que diz qual é o principal risco.", {"resumo": _TEXTO}, ["resumo"]),
 ]
 
 
@@ -183,7 +188,15 @@ class Ferramentas:
                                                          "fora_do_orcamento")}}
             for c in self.c.simulacao()["cenarios"]]
         self._comparou = True
-        return {"cenarios": cenarios}, f"{len(cenarios)} cenários comparados."
+        indicado = {"cenario": self._do_simulador()["id"], "criterio": CRITERIO_DO_SIMULADOR}
+        return ({"cenarios": cenarios, "indicado_pelo_simulador": indicado},
+                f"{len(cenarios)} cenários comparados.")
+
+    def _do_simulador(self) -> dict:
+        """O cenário que a tela do Simulador mostra como recomendado (mesma conta)."""
+        simulacao = self.c.simulacao()
+        ident = simulacao["maior_ganho_liquido"]["id"]
+        return next(c for c in simulacao["cenarios"] if c["id"] == ident)
 
     def _criar_rascunho(self, a):
         fornecedor, ids, pedido = a.get("fornecedor"), a.get("ids"), a.get("pedido_ao_fornecedor", "nenhum")
@@ -224,8 +237,12 @@ class Ferramentas:
                               "estoque) e o risco de faltar produto.")
         c = cenarios[ident]
         manter = c["niveis"] == cenarios[MANTER]["niveis"]
+        indicado = self._do_simulador()["niveis"]
         self.recomendacao = {"cenario": ident, "justificativa": justificativa, "niveis": c["niveis"],
-                             "em_uso": manter, "total": {k: num(v) for k, v in c["total"].items()
+                             "em_uso": manter,
+                             # só quando difere: a tela e o script mostram, sem depender do texto da IA
+                             "niveis_do_simulador": None if c["niveis"] == indicado else indicado,
+                             "total": {k: num(v) for k, v in c["total"].items()
                                                               if k != "diferenca_vs_em_uso" and k != "skus"},
                              "diferenca_vs_em_uso": {k: num(v) for k, v in c["total"]["diferenca_vs_em_uso"].items()},
                              "compras_90_dias": {k: num(v) for k, v in c["compras_90_dias"].items()}}

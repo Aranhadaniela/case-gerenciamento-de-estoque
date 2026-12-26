@@ -75,6 +75,7 @@ class RecomendacaoDeNivel(Esquema):
     justificativa: str
     niveis: dict[str, float]
     em_uso: bool
+    niveis_do_simulador: dict[str, float] | None = None  # o que o Simulador indica, só quando difere
     total: dict[str, float | None]
     diferenca_vs_em_uso: dict[str, float | None]
     compras_90_dias: dict[str, float | None]
