@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { ARQUIVOS, type Campo, type Selecao } from '@/api/dados'
+import ColunasDoArquivo from './ColunasDoArquivo.vue'
 
 const props = defineProps<{
   selecao: Selecao
@@ -83,11 +84,16 @@ onUnmounted(() => {
     <li v-for="{ campo, nome } in ARQUIVOS" :key="campo">
       <span class="nome">{{ nome }}</span>
       <span class="estado">
-        <template v-if="selecao[campo]">
-          Selecionado<strong v-if="comErro.includes(nome)"> · tinha erros no último envio</strong>
+        <strong v-if="selecao[campo] && comErro.includes(nome)">
+          <span aria-hidden="true">⚠</span> Tinha erros
+        </strong>
+        <template v-else-if="selecao[campo]">
+          <span aria-hidden="true">●</span> Selecionado
         </template>
-        <strong v-else-if="aReescolher === campo">Escolha de novo</strong>
-        <template v-else>Falta enviar</template>
+        <strong v-else-if="aReescolher === campo">
+          <span aria-hidden="true">⚠</span> Escolha de novo
+        </strong>
+        <template v-else><span aria-hidden="true">○</span> Falta enviar</template>
       </span>
       <span class="acoes">
         <button
@@ -110,6 +116,7 @@ onUnmounted(() => {
           Remover
         </button>
       </span>
+      <ColunasDoArquivo :nome="nome" />
     </li>
   </ul>
 </template>

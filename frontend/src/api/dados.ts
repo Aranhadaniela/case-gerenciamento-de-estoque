@@ -3,11 +3,37 @@ import type { UltimaCarga } from '@/tipos/api'
 import { chamar, ErroApi } from './cliente'
 
 export const ARQUIVOS = [
-  { campo: 'skus', nome: 'skus.csv' },
-  { campo: 'fornecedores', nome: 'fornecedores.csv' },
-  { campo: 'vendas', nome: 'vendas_diarias.csv' },
-  { campo: 'estoque', nome: 'estoque_diario.csv' },
-  { campo: 'compras', nome: 'compras.csv' },
+  {
+    campo: 'skus',
+    nome: 'skus.csv',
+    descricao: 'Cadastro dos produtos: nome, custo, preço e fornecedor.',
+    colunas:
+      'sku, marca, descricao, categoria, status, custo_unitario, preco_venda, fornecedor, unidade_compra, moq',
+  },
+  {
+    campo: 'fornecedores',
+    nome: 'fornecedores.csv',
+    descricao: 'Código e nome de cada fornecedor.',
+    colunas: 'fornecedor, nome_fornecedor',
+  },
+  {
+    campo: 'vendas',
+    nome: 'vendas_diarias.csv',
+    descricao: 'Quanto cada produto vendeu por dia.',
+    colunas: 'sku, data, unidades_vendidas, receita',
+  },
+  {
+    campo: 'estoque',
+    nome: 'estoque_diario.csv',
+    descricao: 'Quanto havia de cada produto por dia.',
+    colunas: 'sku, data, estoque_disponivel',
+  },
+  {
+    campo: 'compras',
+    nome: 'compras.csv',
+    descricao: 'Pedidos de compra, recebidos e em aberto.',
+    colunas: 'po_id, fornecedor, sku, data_pedido, data_recebimento, quantidade, unidade',
+  },
 ] as const
 
 export type Campo = (typeof ARQUIVOS)[number]['campo']

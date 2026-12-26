@@ -108,5 +108,7 @@ test('apagar com 409 explica o motivo e mantém os dados', async ({ page }) => {
     'Há um envio ou uma rodada em andamento. Tente apagar de novo daqui a pouco.',
   )
   await expect(page.getByText('Última carga:')).toBeVisible()
-  await expect(page.getByRole('row', { name: 'skus.csv 1.200' })).toBeVisible()
+  await expect(
+    page.getByRole('listitem').filter({ has: page.getByText('skus.csv', { exact: true }) }),
+  ).toContainText('Enviado · 1.200 linhas')
 })

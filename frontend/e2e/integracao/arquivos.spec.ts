@@ -6,7 +6,7 @@ const DECIDIR = [
   'Preparar pedidos',
   'Compras',
   'Estoque parado',
-  'Ruptura',
+  'Falta de estoque',
   'Simulador',
 ]
 
@@ -32,12 +32,12 @@ test('caminho principal: enviar os cinco arquivos e manter os dados ao recarrega
   await enviar(page).click()
 
   await expect(page.getByText('Última carga:')).toBeVisible(LENTO)
-  await expect(page.getByRole('row', { name: 'skus.csv 30' })).toBeVisible()
+  await expect(item(page, 'skus.csv')).toContainText('Enviado · 30 linhas')
   await expect(page.getByRole('link', { name: 'Definir parâmetros' })).toBeVisible()
   await expect(page.getByText('Dados até 30/06/2026')).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('row', { name: 'skus.csv 30' })).toBeVisible()
+  await expect(item(page, 'skus.csv')).toContainText('Enviado · 30 linhas')
 })
 
 test('correção: data inválida, escolher só o arquivo corrigido e reenviar', async ({
@@ -75,7 +75,7 @@ test('substituir com erro mantém os dados anteriores', async ({ page, csvs }) =
 
   expect(await cargaEm()).toBe(antes)
   await page.reload()
-  await expect(page.getByRole('row', { name: 'skus.csv 30' })).toBeVisible()
+  await expect(item(page, 'skus.csv')).toContainText('Enviado · 30 linhas')
   await expect(page.getByText('Dados até 30/06/2026')).toBeVisible()
 })
 

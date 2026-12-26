@@ -66,7 +66,8 @@ const casos: { nome: string; falhar: (rota: Route) => Promise<void>; mensagem: s
 ]
 
 async function mantidos(page: Page) {
-  for (const nome of NOMES) await expect(item(page, nome)).toContainText('Selecionado')
+  // Com erro no último envio, o item diz "Tinha erros" no lugar de "Selecionado".
+  for (const nome of NOMES) await expect(item(page, nome)).toContainText(/Selecionado|Tinha erros/)
   await expect(enviar(page)).toBeEnabled()
 }
 

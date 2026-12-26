@@ -13,6 +13,7 @@ const { dados, erro, carregando, tentarDeNovo } = useConsulta(buscarVisaoGeral, 
 <template>
   <div ref="pagina">
     <h1 tabindex="-1">Visão geral</h1>
+    <p>O que precisa da sua atenção? Veja as três decisões e abra a que quiser tratar.</p>
     <EstadoConsulta v-if="!dados" :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />
     <template v-else>
       <CapitalEmEstoque

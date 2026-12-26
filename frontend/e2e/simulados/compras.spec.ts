@@ -64,7 +64,7 @@ test('topo, três abas com quantidade e valor da API, ordem de cada uma e uma s�
   })
   await page.goto('/compras')
   await expect(page.getByRole('main')).toContainText(
-    'R$ 80.000,00 de R$ 100.000,00 do orçamento. Sobram R$ 20.000,00.',
+    'As compras sugeridas usam R$ 80.000,00 do orçamento de R$ 100.000,00. Sobram R$ 20.000,00.',
   )
   await expect(page.getByText('A planilha traz o plano completo.')).toBeVisible()
   await expect(page.getByRole('tab')).toHaveText([
@@ -179,7 +179,7 @@ test('fora do orçamento: "Mostrar mais" traz 20 produtos, sem dividir nenhum', 
 })
 
 for (const [grupo, nome, frase] of [
-  ['agora', 'Pedir agora', 'Cabe no orçamento e precisa ser pedida já no primeiro dia.'],
+  ['agora', 'Pedir agora', 'Cabe no orçamento e precisa ser pedida já.'],
   ['proximas', 'Próximas', 'Cabe no orçamento e pode ser pedida mais para a frente.'],
   ['fora_do_orcamento', 'Fora do orçamento', 'Não entrou no orçamento. O motivo aparece nela.'],
 ] as const) {
@@ -246,7 +246,7 @@ test('cada alerta em texto, e um código desconhecido não quebra', async ({ pag
   await page.goto('/compras')
   for (const texto of [
     'Chega depois que o estoque acaba, em 05/07/2026.',
-    'Lote mínimo muito grande para a demanda.',
+    'O mínimo de compra é muito para o quanto o produto vende.',
     'Margem negativa ou zero.',
     'Pouco histórico de vendas.',
   ]) {
@@ -363,7 +363,7 @@ test('null nunca vira zero', async ({ page }) => {
   await page.goto('/compras')
   const nao = 'não foi possível calcular'
   await expect(page.getByRole('main')).toContainText(
-    `${nao} de ${nao} do orçamento. Sobram ${nao}.`,
+    `As compras sugeridas usam ${nao} do orçamento de ${nao}. Sobram ${nao}.`,
   )
   await expect(painel(page)).toContainText(`Valor total: ${nao}.`)
   await expect(linhas(page).getByRole('cell').nth(3)).toHaveText(nao)

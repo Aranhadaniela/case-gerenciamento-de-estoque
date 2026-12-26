@@ -65,7 +65,7 @@ test('parado: motivo e decisão registrada, só para leitura', async ({ page }) 
       observacao_decisao: 'Avaliar promoção',
     }),
   )
-  await expect(situacao(page)).toContainText('Cobertura alta: o estoque dura mais que o limite.')
+  await expect(situacao(page)).toContainText('O estoque dura mais que o limite que você definiu.')
   await expect(situacao(page)).toContainText('Decisão: em análise')
   await expect(situacao(page)).toContainText('Observação: Avaliar promoção')
   await expect(situacao(page)).toContainText('A decisão é tomada na tela Estoque parado.')

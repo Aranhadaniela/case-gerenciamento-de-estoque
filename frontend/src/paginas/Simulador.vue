@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { buscarSimulador } from '@/api/simulador'
+import AjudaTermo from '@/componentes/AjudaTermo.vue'
 import ConfirmarNivel from '@/componentes/ConfirmarNivel.vue'
 import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
 import TabelaCenarios from '@/componentes/TabelaCenarios.vue'
@@ -74,9 +75,7 @@ async function refazer() {
 <template>
   <div ref="pagina">
     <h1 tabindex="-1">Simulador</h1>
-    <p>
-      Compare quanto dinheiro fica no estoque de segurança com quanto se perde quando falta produto.
-    </p>
+    <p>Qual nível de serviço adotar? Compare os cenários e, se quiser, use um deles.</p>
     <p>Nível de serviço é a chance de não faltar produto até a próxima entrega chegar.</p>
 
     <div v-if="salvo" ref="confirmacao" class="cartao" role="status" tabindex="-1">
@@ -138,7 +137,9 @@ async function refazer() {
           @cancelar="cancelar"
         />
 
-        <h2>Comparação</h2>
+        <AjudaTermo termo="seguranca">
+          <h2>Comparação</h2>
+        </AjudaTermo>
         <p>
           Ganho estimado por ano: comparado com {{ base?.nome }}, já descontado o custo extra.
         </p>

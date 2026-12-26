@@ -15,6 +15,8 @@ interface Regra {
 
 const percentual = { unidade: '%', tipo: 'percentual', min: 0, max: 100 } as const
 const nivel = { unidade: '%', tipo: 'percentual', min: 50, max: 99.9 } as const
+const chance = (classe: string, exemplo: string) =>
+  `Chance de não faltar nos produtos ${classe}. Ex.: ${exemplo}.`
 const dias = { unidade: 'dias', tipo: 'dias', min: 1, max: 3650 } as const
 
 export const PRIMEIRA_DATA = '2000-01-01'
@@ -30,22 +32,38 @@ export const REGRAS = {
     tipo: 'dinheiro',
     min: 0.01,
     max: 9999999999.99,
+    ajuda: 'Quanto dá para gastar em compras em 90 dias. Ex.: R$ 50.000,00.',
   },
-  custo_capital_ano: { rotulo: 'Custo de capital', ...percentual, unidade: '% ao ano' },
-  custo_armazenagem_mes: { rotulo: 'Armazenagem', ...percentual, unidade: '% ao mês' },
-  desconto_maximo: { rotulo: 'Desconto máximo', ...percentual },
-  'nivel_servico.A': { rotulo: 'Classe A', ...nivel },
-  'nivel_servico.B': { rotulo: 'Classe B', ...nivel },
-  'nivel_servico.C': { rotulo: 'Classe C', ...nivel },
+  custo_capital_ano: {
+    rotulo: 'Custo de capital',
+    ...percentual,
+    unidade: '% ao ano',
+    ajuda: 'Quanto o dinheiro em estoque deixa de render por ano. Ex.: 12% ao ano.',
+  },
+  custo_armazenagem_mes: {
+    rotulo: 'Armazenagem',
+    ...percentual,
+    unidade: '% ao mês',
+    ajuda: 'Custo de guardar por mês, em % do valor do estoque. Ex.: 1% ao mês.',
+  },
+  desconto_maximo: {
+    rotulo: 'Desconto máximo',
+    ...percentual,
+    ajuda: 'Maior desconto aceito para liquidar. Ex.: 30%.',
+  },
+  'nivel_servico.A': { rotulo: 'Classe A', ...nivel, ajuda: chance('A', '98%') },
+  'nivel_servico.B': { rotulo: 'Classe B', ...nivel, ajuda: chance('B', '95%') },
+  'nivel_servico.C': { rotulo: 'Classe C', ...nivel, ajuda: chance('C', '90%') },
   limite_cobertura_dias: {
     rotulo: 'Limite de cobertura',
     ...dias,
-    ajuda: 'Estoque que dura mais que isso é tratado como parado.',
+    ajuda:
+      'Cobertura é por quantos dias o estoque dura. Estoque que dura mais que isso conta como parado. Ex.: 120 dias.',
   },
   periodo_revisao_dias: {
     rotulo: 'Período de revisão',
     ...dias,
-    ajuda: 'De quantos em quantos dias as compras são revistas.',
+    ajuda: 'De quantos em quantos dias as compras são revistas. Ex.: 14 dias.',
   },
 } satisfies Record<string, Regra>
 

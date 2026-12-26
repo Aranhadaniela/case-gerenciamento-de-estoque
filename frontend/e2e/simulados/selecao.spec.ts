@@ -9,12 +9,12 @@ test.beforeEach(async ({ page }) => {
 
 test('avisa sobre nome não reconhecido, arquivo que não é CSV e repetido', async ({ page }) => {
   await escolher(page, [arquivo('produtos.csv'), arquivo('notas.txt'), arquivo('skus.csv')])
-  await expect(page.getByText('produtos.csv: nome não reconhecido.')).toBeVisible()
-  await expect(page.getByText('notas.txt não é um arquivo CSV.')).toBeVisible()
+  await expect(page.getByText('“produtos.csv” não é um dos 5 arquivos. Use um dos nomes da lista.')).toBeVisible()
+  await expect(page.getByText('“notas.txt” não é um arquivo CSV.')).toBeVisible()
   await expect(item(page, 'skus.csv')).toContainText('Selecionado')
 
   await escolher(page, arquivo('skus.csv'))
-  await expect(page.getByText('skus.csv repetido: vale o último escolhido.')).toBeVisible()
+  await expect(page.getByText('skus.csv repetido: ficou o último escolhido.')).toBeVisible()
 })
 
 test('trocar e remover', async ({ page }) => {
@@ -22,7 +22,7 @@ test('trocar e remover', async ({ page }) => {
   await expect(enviar(page)).toBeEnabled()
 
   await escolher(page, arquivo('compras.csv'), 'Trocar skus.csv')
-  await expect(page.getByText('Para este item, escolha o arquivo skus.csv.')).toBeVisible()
+  await expect(page.getByText('Aqui vai skus.csv. Você escolheu “compras.csv”.')).toBeVisible()
   await escolher(page, arquivo('skus.csv'), 'Trocar skus.csv')
   await expect(item(page, 'skus.csv')).toContainText('Selecionado')
   await expect(enviar(page)).toBeEnabled()

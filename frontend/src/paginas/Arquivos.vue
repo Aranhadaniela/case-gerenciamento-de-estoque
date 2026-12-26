@@ -4,8 +4,10 @@ import { RouterLink } from 'vue-router'
 import ApagarDados from '@/componentes/ApagarDados.vue'
 import AvisoErro from '@/componentes/AvisoErro.vue'
 import ErrosArquivos from '@/componentes/ErrosArquivos.vue'
+import PrimeirosPassos from '@/componentes/PrimeirosPassos.vue'
 import ResumoCarga from '@/componentes/ResumoCarga.vue'
 import SelecaoArquivos from '@/componentes/SelecaoArquivos.vue'
+import { ARQUIVOS } from '@/api/dados'
 import { mensagemDoEnvio, useEnvio } from '@/composables/useEnvio'
 import { useSituacao } from '@/composables/useSituacao'
 
@@ -31,6 +33,11 @@ const titulo = computed(() => {
   if (!situacao.value) return 'Arquivos'
   if (!situacao.value.tem_dados) return 'Suba os arquivos para começar'
   return substituindo.value ? 'Substituir arquivos' : 'Arquivos'
+})
+const escolhidos = computed(() => ARQUIVOS.filter(({ campo }) => selecao.value[campo]).length)
+const faltam = computed(() => {
+  const n = ARQUIVOS.length - escolhidos.value
+  return n === 1 ? 'Falta 1 arquivo para enviar.' : `Faltam ${n} arquivos para enviar.`
 })
 const comErro = computed(
   () => relatorio.value?.filter((a) => a.situacao === 'com_erro').map((a) => a.arquivo) ?? [],
@@ -65,6 +72,14 @@ function substituir() {
 
 <template>
   <h1 ref="cabecalho" tabindex="-1">{{ titulo }}</h1>
+  <p v-if="situacao">
+    {{
+      escolhendo
+        ? 'Quais dados o app vai usar? Escolha os 5 arquivos e envie.'
+        : 'Quais dados o app está usando? Confira e substitua se mudaram.'
+    }}
+  </p>
+  <PrimeirosPassos :atual="1" />
   <p role="status">{{ anuncio }}</p>
 
   <template v-if="!situacao">
@@ -78,6 +93,13 @@ function substituir() {
   </template>
 
   <template v-else-if="escolhendo">
+    <div class="progresso">
+      <label for="progresso-arquivos" aria-live="polite">
+        {{ escolhidos }} de {{ ARQUIVOS.length }} arquivos escolhidos
+      </label>
+      <progress id="progresso-arquivos" :max="ARQUIVOS.length" :value="escolhidos" />
+    </div>
+
     <p v-if="!situacao.tem_dados && situacao.espaco.expirado" class="aviso">
       Seus dados anteriores venceram. Envie os arquivos de novo.
     </p>
@@ -106,11 +128,19 @@ function substituir() {
     </div>
 
     <div class="botoes">
-      <button type="button" :disabled="!completo || enviando" @click="aoEnviar">Enviar arquivos</button>
+      <button
+        type="button"
+        :disabled="!completo || enviando"
+        :aria-describedby="completo ? undefined : 'faltam-arquivos'"
+        @click="aoEnviar"
+      >
+        Enviar arquivos
+      </button>
       <button v-if="substituindo" type="button" class="secundario" :disabled="enviando" @click="limpar">
         Cancelar
       </button>
     </div>
+    <p v-if="!completo" id="faltam-arquivos">{{ faltam }}</p>
   </template>
 
   <template v-else>
@@ -123,3 +153,37 @@ function substituir() {
     <ApagarDados @apagado="aoApagar" />
   </template>
 </template>
+
+<style scoped>
+.progresso {
+  margin-bottom: 1rem;
+}
+
+.progresso label {
+  display: block;
+  font-weight: 600;
+}
+
+/* A borda e o texto acima dizem o mesmo sem depender da cor. */
+progress {
+  width: 100%;
+  height: 1rem;
+  appearance: none;
+  overflow: hidden;
+  border: 2px solid var(--cor-texto);
+  border-radius: 999px;
+  background: var(--cor-cartao);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--cor-cartao);
+}
+
+progress::-webkit-progress-value {
+  background: var(--cor-link);
+}
+
+progress::-moz-progress-bar {
+  background: var(--cor-link);
+}
+</style>

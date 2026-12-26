@@ -4,7 +4,7 @@ import { onMounted, useId, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ErroApi } from '@/api/cliente'
 import { formatarDecimal, formatarNumero, formatarReais } from '@/composables/formatos'
-import { DECISOES, textoDaUltimaVenda } from '@/composables/textosDoEstoqueParado'
+import { DECISOES, O_QUE_E, textoDaUltimaVenda } from '@/composables/textosDoEstoqueParado'
 import { MAX_OBSERVACAO, tamanho, textoDaFalha } from '@/composables/useDecisao'
 import type { ItemParado, StatusDecisao } from '@/tipos/api'
 
@@ -49,10 +49,19 @@ onMounted(() => {
     >
       <legend>Decisão</legend>
       <div class="opcoes">
-        <label v-for="d in DECISOES" :key="d.id">
-          <input v-model="status" type="radio" :name="`${id}-decisao`" :value="d.id" />
-          {{ d.nome }}
-        </label>
+        <div v-for="d in DECISOES" :key="d.id">
+          <label>
+            <input
+              v-model="status"
+              type="radio"
+              :name="`${id}-decisao`"
+              :value="d.id"
+              :aria-describedby="`${id}-${d.id}`"
+            />
+            {{ d.nome }}
+          </label>
+          <p :id="`${id}-${d.id}`" class="ajuda">{{ O_QUE_E[d.id] }}</p>
+        </div>
       </div>
       <p v-if="faltaOpcao && status === ''" :id="`${id}-falta`" class="erro" role="alert">
         <strong>Erro:</strong> Escolha uma opção.
@@ -67,7 +76,8 @@ onMounted(() => {
         :aria-describedby="`${id}-ajuda ${id}-conta`"
       />
       <p :id="`${id}-ajuda`" class="ajuda">
-        Anote o que foi decidido, como liquidar com 20% de desconto
+        Escreva o que foi decidido. Ex.: liquidar com desconto, devolver ao fornecedor ou parar de
+        comprar.
       </p>
       <p :id="`${id}-conta`" :class="longa ? 'erro' : 'ajuda'">
         <strong v-if="longa">Erro: </strong>{{ formatarNumero(tamanho(observacao)) }} de
@@ -126,9 +136,8 @@ legend {
 }
 
 .opcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
+  display: grid;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 

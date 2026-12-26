@@ -135,8 +135,9 @@ const falhaDe = (r: Rascunho) =>
 <template>
   <div ref="pagina">
     <h1 tabindex="-1">Preparar pedidos</h1>
-    <p>Um agente de IA prepara rascunhos de pedido por fornecedor, para você aprovar ou descartar.</p>
-    <p>Nada é enviado a fornecedores, e as contas são do app, não da IA.</p>
+    <p>O que pedir a cada fornecedor? Prepare os rascunhos e aprove ou descarte cada um.</p>
+    <p>Os rascunhos são feitos por um agente de IA. Nada é enviado a fornecedores, e as contas são do
+      app, não da IA.</p>
 
     <DialogoSair
       v-if="perguntando"

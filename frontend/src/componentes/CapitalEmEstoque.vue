@@ -1,6 +1,7 @@
 <!-- Quanto está parado e em quê. Os reais vêm da API; aqui só se calculam porcentagem e largura. -->
 <script setup lang="ts">
 import { computed } from 'vue'
+import AjudaTermo from './AjudaTermo.vue'
 import {
   formatarNumero,
   formatarParte,
@@ -19,11 +20,11 @@ type Codigo = VisaoGeral['capital_em_estoque']['partes'][number]['codigo']
 
 // Na ordem em que aparecem. Não avaliado fica por último e separado.
 const PARTES: Record<Codigo, string> = {
-  giro_normal: 'Giro normal',
-  cobertura_acima_do_limite: 'Cobertura alta',
+  giro_normal: 'Vendendo normalmente',
+  cobertura_acima_do_limite: 'Estoque para muitos dias',
   sem_venda_90_dias: 'Sem venda recente',
   descontinuado_com_estoque: 'Descontinuado',
-  nao_avaliado: 'Não avaliado',
+  nao_avaliado: 'Sem dados para avaliar',
 }
 
 const total = computed<number | null>(() => props.capital.total)
@@ -50,7 +51,9 @@ const semLeitura = computed(() => props.capital.skus_sem_leitura)
 
 <template>
   <section class="cartao" aria-labelledby="titulo-capital">
-    <h2 id="titulo-capital">Capital parado</h2>
+    <AjudaTermo termo="capital">
+      <h2 id="titulo-capital">Capital parado</h2>
+    </AjudaTermo>
 
     <p v-if="total === 0" class="destaque">Não há estoque.</p>
     <template v-else-if="total === null || parado === null">

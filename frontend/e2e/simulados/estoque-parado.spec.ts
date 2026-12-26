@@ -97,7 +97,7 @@ test('cada motivo e ação, cobertura, item novo e códigos desconhecidos', asyn
   await expect(itens(page).nth(1)).toContainText('Produto novo: pode ainda não ter tido tempo')
   await expect(itens(page).nth(0)).not.toContainText('Produto novo')
   await expect(itens(page).nth(2)).toContainText(
-    'Cobertura alta (240 dias)',
+    'Estoque para muitos dias (240 dias)',
   )
   await expect(itens(page).nth(2)).toContainText('Pausar compras e avaliar promoção')
   await expect(itens(page).nth(3)).not.toContainText('dias)')
@@ -121,7 +121,7 @@ test('decidir: dados, nada marcado, aviso de preço abaixo do custo', async ({ p
   await expect(form).toContainText(/Preço de venda\s*R\$\s50,00/)
   await expect(form).toContainText(/Preço mínimo com o desconto máximo\s*R\$\s20,00/)
   await expect(form).toContainText('Com o desconto máximo, o preço fica abaixo do custo.')
-  await expect(form).toContainText('Anote o que foi decidido, como liquidar com 20% de desconto')
+  await expect(form).toContainText('Escreva o que foi decidido. Ex.: liquidar com desconto, devolver ao fornecedor ou parar de comprar.')
   await expect(form.getByRole('radio', { checked: true })).toHaveCount(0)
   await expect(opcao(page, 'Pendente')).toBeFocused()
   await salvar(page).click()
@@ -476,9 +476,9 @@ test('não avaliados: recolhidos, com motivo', async ({ page }) => {
   })
   await page.goto('/estoque-parado')
   const linhas = page.locator('details li')
-  await expect(page.getByText('2 produtos não avaliados')).toBeVisible()
+  await expect(page.getByText('2 produtos sem dados para avaliar')).toBeVisible()
   await expect(linhas.first()).toBeHidden()
-  await page.getByText('2 produtos não avaliados').click()
+  await page.getByText('2 produtos sem dados para avaliar').click()
   await expect(page.locator('details')).toContainText('Não contam como parados.')
   await expect(linhas).toHaveText([
     /Sem venda \(N1\): estoque de 3 un, capital de R\$\s30,00\.\s*Sem demanda conhecida\./,
