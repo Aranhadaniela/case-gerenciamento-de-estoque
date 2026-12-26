@@ -129,8 +129,8 @@ async function refazer() {
         <ConfirmarNivel
           v-if="escolhida && emUso"
           :key="escolhida.cenario.id"
-          :atuais="emUso.cenario.niveis"
-          :novos="escolhida.cenario.niveis"
+          :atual="emUso.cenario"
+          :novo="escolhida.cenario"
           :enviando="enviando"
           :falha="falha"
           @confirmar="confirmar"

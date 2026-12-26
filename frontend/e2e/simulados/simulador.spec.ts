@@ -18,7 +18,8 @@ test.beforeEach(async ({ page }) => {
   await simularSituacao(page, { ...comDados, tem_parametros: true })
 })
 
-const linhas = (page: Page) => page.locator('tbody tr')
+const linhas = (page: Page) =>
+  page.getByRole('table', { name: 'Cenários comparados' }).locator('tbody tr')
 // Enquanto a simulação é refeita há também o "Calculando...", com o mesmo papel.
 const aviso = (page: Page) => page.getByRole('status').filter({ hasText: 'Nível salvo' })
 const recomendacao = (page: Page) => page.getByRole('region', { name: /^Recomendado/ })
@@ -26,6 +27,24 @@ const confirmacao = (page: Page) => page.getByRole('region', { name: 'Usar este 
 const usar = (page: Page) => recomendacao(page).getByRole('button', { name: 'Usar este nível' })
 const botao = (page: Page, nome: string) => page.getByRole('button', { name: nome, exact: true })
 const tela = (page: Page) => page.getByRole('main')
+
+const linhasDoEfeito = (page: Page) => confirmacao(page).locator('tbody tr')
+
+/** Valores inventados para o cenário em uso (índice 2) e o de 98% (índice 3). */
+function comEfeito(s: Simulador) {
+  Object.assign(s.cenarios[2]!.compras_90_dias, {
+    dentro_do_orcamento: 1000,
+    saldo: 500,
+    sugestoes: 10,
+    sugestoes_dentro: 8,
+  })
+  Object.assign(s.cenarios[3]!.compras_90_dias, {
+    dentro_do_orcamento: 1400,
+    saldo: 100,
+    sugestoes: 12,
+    sugestoes_dentro: 7,
+  })
+}
 
 async function abrir(page: Page, mudar: (s: Simulador) => void = () => {}) {
   await simularSimulador(page, () => simulacao(mudar))
@@ -198,14 +217,59 @@ test('confirmação mostra os níveis; cancelar não grava e devolve o foco', as
   // Sem simular /api/parametros: qualquer pedido faz o teste falhar.
   await abrir(page)
   await usar(page).click()
-  await expect(confirmacao(page)).toContainText(/Níveis atuais\s*Por classe: A 98%, B 95%, C 90%/)
-  await expect(confirmacao(page)).toContainText(/Novos níveis\s*98% para todos/)
+  await expect(linhasDoEfeito(page).first().getByRole('cell')).toHaveText([
+    'Por classe: A 98%, B 95%, C 90%',
+    '98% para todos',
+    'muda o nível',
+  ])
   await expect(confirmacao(page)).toContainText(
-    'Compras e as outras análises serão recalculadas.',
+    'As compras serão recalculadas. Pedidos para revisar precisarão ser preparados de novo.',
   )
   await botao(page, 'Cancelar').click()
   await expect(confirmacao(page)).toHaveCount(0)
   await expect(usar(page)).toBeFocused()
+})
+
+test('tabela do efeito: atual, novo e diferença em palavras', async ({ page }) => {
+  await abrir(page, comEfeito)
+  await usar(page).click()
+  await expect(confirmacao(page).getByRole('columnheader')).toHaveText([
+    'O que muda',
+    'Atual',
+    'Novo',
+    'Diferença',
+  ])
+  await expect(linhasDoEfeito(page).getByRole('rowheader')).toHaveText([
+    'Nível de serviço',
+    'Compras dentro do orçamento em 90 dias',
+    'Saldo do orçamento',
+    'Compras fora do orçamento (quantidade)',
+    'Capital no estoque de segurança',
+    'Margem perdida estimada por ano',
+  ])
+  const esperado = [
+    [/R\$\s1\.000,00/, /R\$\s1\.400,00/, /^R\$\s400,00 a mais$/],
+    [/R\$\s500,00/, /R\$\s100,00/, /^R\$\s400,00 a menos$/],
+    ['2', '5', '3 a mais'],
+    [/R\$\s1\.500,00/, /R\$\s1\.900,00/, /^R\$\s400,00 a mais$/],
+    [/R\$\s5\.000,00/, /R\$\s3\.000,00/, /^R\$\s2\.000,00 a menos$/],
+  ]
+  for (const [i, celulas] of esperado.entries()) {
+    await expect(linhasDoEfeito(page).nth(i + 1).getByRole('cell')).toHaveText(celulas)
+  }
+  await expect(confirmacao(page)).toContainText('dinheiro parado em estoque')
+  await expect(confirmacao(page)).toContainText('dinheiro a gastar nos próximos 90 dias')
+})
+
+test('tabela do efeito: igual não muda, e sem valor não vira zero', async ({ page }) => {
+  await abrir(page, (s) => {
+    s.cenarios[3]!.total.capital = null as unknown as number
+  })
+  await usar(page).click()
+  await expect(linhasDoEfeito(page).nth(2).getByRole('cell').nth(2)).toHaveText('não muda')
+  await expect(linhasDoEfeito(page).nth(4).getByRole('cell').nth(2)).toHaveText(
+    'não foi possível calcular',
+  )
 })
 
 test('gravar envia tudo como veio, mudando só nivel_servico; refaz e oferece Compras', async ({
@@ -225,7 +289,7 @@ test('gravar envia tudo como veio, mudando só nivel_servico; refaz e oferece Co
   await page.goto('/simulador')
   await botao(page, 'Usar este nível: 95% para todos').click()
   gravou = true
-  await botao(page, 'Confirmar').click()
+  await botao(page, 'Aplicar e recalcular').click()
 
   await expect(aviso(page)).toContainText('Nível salvo: 95% para todos.')
   await expect(aviso(page)).toBeFocused()
@@ -249,7 +313,7 @@ test('dois cliques geram uma só chamada, com o botão desligado durante o envio
   })
   await abrir(page)
   await usar(page).click()
-  await botao(page, 'Confirmar').dblclick()
+  await botao(page, 'Aplicar e recalcular').dblclick()
   await expect(botao(page, 'Salvando...')).toBeDisabled()
   await expect(botao(page, 'Cancelar')).toBeDisabled()
   await expect(usar(page)).toBeDisabled()
@@ -272,14 +336,14 @@ for (const { nome, status, codigo, frase, link } of [
     const pedidos = await simularSimulador(page)
     await page.goto('/simulador')
     await usar(page).click()
-    await botao(page, 'Confirmar').click()
+    await botao(page, 'Aplicar e recalcular').click()
     await expect(page.getByRole('alert')).toContainText(frase)
     await expect(page.getByRole('alert')).toContainText(
       status ? `Mensagem da API (${codigo}).` : 'Não foi possível falar com o servidor.',
     )
     await expect(page.getByRole('link', { name: 'Conferir em Parâmetros' })).toHaveCount(link)
     await expect(linhas(page).nth(2).locator('.marca')).toHaveText('Em uso')
-    await expect(botao(page, 'Confirmar')).toBeEnabled()
+    await expect(botao(page, 'Aplicar e recalcular')).toBeEnabled()
     await expect(aviso(page)).toHaveCount(0)
     expect(pedidos).toHaveLength(1)
   })
@@ -301,7 +365,7 @@ for (const { nome, responder } of [
     )
     await abrir(page)
     await usar(page).click()
-    await botao(page, 'Confirmar').click()
+    await botao(page, 'Aplicar e recalcular').click()
     await expect(page.getByRole('alert')).toContainText('O nível não foi salvo.')
     expect(metodos).toEqual(['GET'])
   })
@@ -317,7 +381,7 @@ test('grava e a nova simulação falha: o nível foi salvo, sem números antigos
   })
   await page.goto('/simulador')
   await usar(page).click()
-  await botao(page, 'Confirmar').click()
+  await botao(page, 'Aplicar e recalcular').click()
   await expect(aviso(page)).toContainText('Nível salvo: 98% para todos.')
   await expect(aviso(page)).toContainText(
     'Não foi possível refazer a simulação. O nível continua salvo.',
@@ -343,7 +407,7 @@ test('sair enquanto os parâmetros são lidos: nada é gravado', async ({ page }
   )
   await abrir(page)
   await usar(page).click()
-  await botao(page, 'Confirmar').click()
+  await botao(page, 'Aplicar e recalcular').click()
   await page.getByRole('link', { name: 'Arquivos', exact: true }).click()
   await expect(page).toHaveURL('/arquivos')
   liberar()
@@ -419,7 +483,7 @@ test('tudo pelo teclado, com Esc para cancelar', async ({ page }) => {
   await irAte(page, botao(page, 'Usar este nível: 99% para todos'))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Usar este nível?' })).toBeFocused()
-  await irAte(page, botao(page, 'Confirmar'))
+  await irAte(page, botao(page, 'Aplicar e recalcular'))
   await page.keyboard.press('Enter')
   await expect(aviso(page)).toBeFocused()
   expect(enviados[0]!.nivel_servico).toEqual(todos(0.99))
@@ -440,6 +504,7 @@ test.describe('tela de 360px', () => {
     })
     await expect(linhas(page).first()).toHaveCSS('display', 'block')
     await usar(page).click()
+    await expect(linhasDoEfeito(page).first()).toHaveCSS('display', 'block')
     await page.getByText('Como a simulação é feita').click()
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
