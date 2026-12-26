@@ -1,16 +1,12 @@
 # Decisão de estoque
 
-Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não vende, sem estourar o orçamento.
-
 **App no ar (sem login):** https://case-gerenciamento-de-estoque-production.up.railway.app
 
-## O que o app responde
+Um e-commerce precisa decidir o que comprar e o que fazer com o estoque que não vende, sem estourar o orçamento.
 
-1. **Quanto dinheiro está parado, e em quê?**
-2. **Quanto se deixou de vender por falta de estoque?** É uma estimativa.
-3. **O que comprar nos próximos 90 dias, dentro do orçamento?** Com quantidade e data limite do pedido.
-4. **O que fazer com o estoque parado?** Liquidar, ou pausar compras e avaliar promoção.
-5. **Qual nível de serviço adotar?** Nível de serviço é a chance de não faltar produto até a próxima entrega.
+![Visão geral com o capital parado dividido por motivo e a primeira das três decisões, o que comprar agora](docs/imagens/visao-geral.png)
+
+*Ajuda a decidir por onde começar: comprar o que vai faltar ou tratar o dinheiro parado.*
 
 ## Como testar
 
@@ -81,23 +77,56 @@ Os arquivos ficam na pasta `dados_exemplo/`, na raiz do projeto. Os parâmetros 
 
 ## O que cada tela faz
 
+Nas telas, **compra** é um produto com sua quantidade. **Pedido** é o conjunto de compras de um fornecedor.
+
+### Compras
+
+A planilha baixada traz o plano completo.
+
+![Tela Compras com o uso do orçamento, os grupos Pedir agora, Próximas e Fora do orçamento, e a compra urgente com data limite](docs/imagens/compras.png)
+
+*Ajuda a decidir o que pedir já e o que pode esperar, dentro do orçamento.*
+
+### Estoque parado
+
+A ação sugerida é liquidar, ou pausar compras e avaliar promoção.
+
+![Tela Estoque parado com dois produtos, cada um com motivo, capital parado, custo por ano, ação sugerida e botão Decidir](docs/imagens/estoque-parado.png)
+
+*Ajuda a decidir o que fazer com cada produto que não vende, começando pelo que prende mais dinheiro.*
+
+### Ficha do produto
+
+Traz também as sugestões de compra e a conta passo a passo.
+
+![Ficha de um produto fictício com a situação do estoque e o gráfico de estoque por dia nos últimos 90 dias](docs/imagens/ficha-do-produto.png)
+
+*Ajuda a decidir se é hora de comprar este produto (no print, o Produto fictício 15).*
+
+### Simulador
+
+Nível de serviço é a chance de não faltar produto até a próxima entrega. O app indica um, e você decide se adota.
+
+![Confirmação de troca de nível de serviço com a tabela Atual, Novo e Diferença para orçamento, estoque de segurança e margem perdida](docs/imagens/simulador.png)
+
+*Ajuda a decidir se vale trocar o nível de serviço, vendo o efeito antes de aplicar.*
+
+### Outras telas
+
 | Tela | O que faz |
 |---|---|
 | **Arquivos** | Envia os cinco CSVs, mostra erros e ajustes automáticos, e apaga os seus dados. |
 | **Parâmetros** | Define orçamento, custos, níveis de serviço, prazos e campanhas. |
-| **Visão geral** | Mostra o capital em estoque e as três decisões: compras, estoque parado e receita perdida. |
-| **Preparar pedidos** | O agente de IA monta rascunhos por fornecedor. Você aprova ou descarta e copia a mensagem. |
-| **Compras** | O que comprar, quanto e até quando. Baixa a planilha com o plano completo. |
-| **Estoque parado** | Lista o que não vende e registra a sua decisão. Não muda preço nem estoque. |
+| **Preparar pedidos** | O agente de IA monta rascunhos por fornecedor (abaixo). |
 | **Falta de estoque** | Estima a receita e a margem perdidas. |
-| **Simulador** | Compara níveis de serviço, indica um e deixa você adotar. |
-| **Ficha do produto** | Situação, gráfico, sugestões e a conta passo a passo de um produto. |
-
-Nas telas, **compra** é um produto com sua quantidade. **Pedido** é o conjunto de compras de um fornecedor.
 
 ## O agente de IA
 
 O agente prepara rascunhos de pedidos de compra. Não é um chat.
+
+![Rascunho de pedido para o Fornecedor Alfa com valor, justificativa da IA, riscos calculados pelo app, compras e botões Aprovar e Descartar](docs/imagens/preparar-pedidos.png)
+
+*Ajuda a decidir se o pedido a um fornecedor é aprovado ou descartado (resposta de IA simulada: nenhuma IA real foi chamada).*
 
 **Passo a passo**
 
