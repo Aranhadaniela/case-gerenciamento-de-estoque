@@ -5,7 +5,7 @@ import { buscarCompras } from '@/api/compras'
 import AbasCompras from '@/componentes/AbasCompras.vue'
 import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
 import { formatarNumero, formatarReais } from '@/composables/formatos'
-import { textoSemAvaliacao } from '@/composables/textosDeCompras'
+import { textoDosAprovadosAntes, textoSemAvaliacao } from '@/composables/textosDeCompras'
 import { useBaixarPlanilha } from '@/composables/useBaixarPlanilha'
 import { useConsulta } from '@/composables/useConsulta'
 
@@ -45,6 +45,11 @@ async function aoBaixar() {
         <strong>Erro:</strong> {{ mensagemDeErro }}
       </p>
 
+      <p v-if="dados.pedidos_aprovados_antes_da_mudanca" class="aviso">
+        {{ textoDosAprovadosAntes(dados.pedidos_aprovados_antes_da_mudanca) }}
+        <RouterLink to="/preparar-pedidos">Ver em Preparar pedidos</RouterLink>
+      </p>
+
       <AbasCompras :compras="dados" />
 
       <details v-if="dados.nao_avaliados.length" class="cartao">
@@ -82,6 +87,9 @@ async function aoBaixar() {
   align-items: center;
   gap: 0.5rem 0.75rem;
   margin-block: 1rem;
+}
+
+.planilha span {
   font-size: 0.875rem;
 }
 

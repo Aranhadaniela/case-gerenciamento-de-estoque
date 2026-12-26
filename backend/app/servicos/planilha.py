@@ -17,6 +17,7 @@ from app.repositorios import acoes_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import listagens
+from app.servicos.aprovadas import do_espaco as aprovadas_do_espaco
 from app.servicos.entradas import Escopo, carregar_entradas
 
 FORMATO_DATA = "DD/MM/YYYY"
@@ -34,7 +35,7 @@ ROTULO_MOTIVO_ORCAMENTO = {"margem_negativa_ou_zero": "Margem negativa ou zero",
                            "depende_da_compra_anterior": "Depende da compra anterior do SKU, que ficou fora"}
 ROTULO_MOTIVO_PARADO = {"descontinuado_com_estoque": "Descontinuado com estoque",
                         "sem_venda_90_dias": "Sem venda há 90 dias ou mais",
-                        "cobertura_acima_do_limite": "Cobertura acima do limite"}
+                        "cobertura_acima_do_limite": "Cobertura alta"}
 ROTULO_ACAO = {"liquidar": "Liquidar", "pausar_compras_e_avaliar_promocao": "Pausar compras e avaliar promoção"}
 ROTULO_DECISAO = {"pendente": "Pendente", "em_analise": "Em análise", "decidido": "Decidido"}
 ROTULO_NAO_AVALIADO = {"sem_demanda_conhecida": "Sem demanda conhecida", "demanda_zero": "Demanda zero"}
@@ -80,14 +81,14 @@ COLUNAS_COMPRA = [("grupo", None), ("sku", None), ("descrição", None), ("categ
                   ("classe", None), ("data limite do pedido", None), ("chegada prevista", None),
                   ("estoque acaba em", None), ("chega depois da falta", None),
                   ("quantidade (un)", FORMATO_INTEIRO), ("caixas", FORMATO_INTEIRO), ("unidades por caixa", FORMATO_INTEIRO),
-                  ("valor", FORMATO_REAIS), ("margem protegida", FORMATO_REAIS), ("motivo", None)]
+                  ("valor", FORMATO_REAIS), ("margem protegida", FORMATO_REAIS), ("motivo", None), ("já aprovada", None)]
 
 
 def _linha_compra(s: dict) -> list:
     return [ROTULO_GRUPO[s["grupo"]], s["sku"], s["descricao"], s["categoria"], s["fornecedor"], s["classe"],
             s["data_limite"], s["chegada_prevista"], s["data_estoque_acaba"], _sim_nao(s["chega_depois_da_falta"]),
             s["quantidade_unidades"], s["caixas"], s["unidades_por_caixa"], s["valor"], s["margem_protegida"],
-            ROTULO_MOTIVO_COMPRA[s["motivo"]["codigo"]]]
+            ROTULO_MOTIVO_COMPRA[s["motivo"]["codigo"]], _sim_nao(s["ja_aprovada"])]
 
 
 def construir(compras: dict, parado: dict) -> bytes:
@@ -127,8 +128,8 @@ def construir(compras: dict, parado: dict) -> bytes:
             c.number_format = formato
 
     por_data = sorted(compras["sugestoes"], key=lambda s: (s["data_limite"], s["sku"]))
-    aprovadas = wb.create_sheet("Compras aprovadas")
-    _tabela(aprovadas, [("grupo", None)] + COLUNAS_COMPRA[1:],
+    dentro = wb.create_sheet("Dentro do orçamento")
+    _tabela(dentro, [("grupo", None)] + COLUNAS_COMPRA[1:],
             [_linha_compra(s) for s in por_data if s["grupo"] != "fora_do_orcamento"])
 
     fora = wb.create_sheet("Fora do orçamento")
@@ -160,7 +161,7 @@ def construir(compras: dict, parado: dict) -> bytes:
               "O grupo 'agora' reúne os itens dentro do orçamento cuja data limite do pedido é o primeiro dia do "
               "horizonte; 'próximas' tem data limite posterior; 'fora do orçamento' não coube, qualquer que seja a data.",
               "Estoque parado: um só motivo por SKU (descontinuado com estoque, sem venda há 90 dias ou mais, "
-              "cobertura acima do limite). Itens 'não avaliados' têm estoque, mas a demanda é desconhecida ou zero."]
+              "cobertura alta). Itens 'não avaliados' têm estoque, mas a demanda é desconhecida ou zero."]
     textos += [f"Fator da campanha {f['nome']}: {f['fator']:.3f} ({f['skus_na_conta']} SKUs na conta)"
                + (" - sem histórico: fator 1" if f["sem_historico"] else "") for f in compras["fatores_campanha"]]
     _tabela(premissas, [("premissa", None)], [[x] for x in textos])
@@ -175,5 +176,7 @@ def gerar(sessao: Session, escopo: Escopo) -> tuple[bytes, pd.Timestamp]:
     tabelas, parametros = carregar_entradas(sessao, escopo)
     com = servico_compras.calcular_de_tabelas(tabelas, parametros)
     par = servico_parado.calcular_de_tabelas(tabelas, parametros, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
-    return (construir(listagens.listar_compras(com, tabelas, parametros), listagens.listar_estoque_parado(par, tabelas)),
+    feitas = aprovadas_do_espaco(sessao, escopo, tabelas, parametros)
+    return (construir(listagens.listar_compras(com, tabelas, parametros, aprovadas=feitas),
+                      listagens.listar_estoque_parado(par, tabelas)),
             com["data_referencia"])

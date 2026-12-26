@@ -100,7 +100,7 @@ export interface paths {
         };
         /**
          * Plano de compras
-         * @description Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que foi aprovado.
+         * @description Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que cabe no orçamento.
          *     `totais` é o geral; `totais_filtro` só das linhas mostradas.
          */
         get: operations["compras_sugeridas_api_compras_sugeridas_get"];
@@ -480,6 +480,8 @@ export interface components {
             /** Partes */
             partes: components["schemas"]["ParteCapital"][];
             itens_novos: components["schemas"]["ItensNovos"];
+            /** Skus Sem Leitura */
+            skus_sem_leitura: number;
         };
         /** CapitalPorGrupo */
         CapitalPorGrupo: {
@@ -540,7 +542,10 @@ export interface components {
             /** Sugestoes Dentro */
             sugestoes_dentro: number;
         };
-        /** ComprasAgora */
+        /**
+         * ComprasAgora
+         * @description Só o que ainda falta aprovar. `ja_aprovadas`: compras do mesmo grupo que já estão em pedido aprovado.
+         */
         ComprasAgora: {
             /** Sugestoes */
             sugestoes: number;
@@ -552,6 +557,8 @@ export interface components {
             data_limite: string | null;
             /** Chegam Depois Da Falta */
             chegam_depois_da_falta: number;
+            /** Ja Aprovadas */
+            ja_aprovadas: number;
         };
         /** ComprasResumo */
         ComprasResumo: {
@@ -588,6 +595,8 @@ export interface components {
             sugestoes: components["schemas"]["Sugestao"][];
             /** Nao Avaliados */
             nao_avaliados: components["schemas"]["NaoAvaliadoCompra"][];
+            /** Pedidos Aprovados Antes Da Mudanca */
+            pedidos_aprovados_antes_da_mudanca: number;
             /** Fatores Campanha */
             fatores_campanha: components["schemas"]["FatorCampanha"][];
             /** Alertas */
@@ -1385,7 +1394,7 @@ export interface components {
             /** Justificativa */
             justificativa: string;
             /** Riscos */
-            riscos: string[];
+            riscos: (components["schemas"]["RiscoDoApp"] | string)[];
             /**
              * Pedido Ao Fornecedor
              * @enum {string}
@@ -1422,6 +1431,15 @@ export interface components {
             };
             /** Em Uso */
             em_uso: boolean;
+            /** Niveis Do Simulador */
+            niveis_do_simulador?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Comparacao Com O Simulador
+             * @default []
+             */
+            comparacao_com_o_simulador: string[];
             /** Total */
             total: {
                 [key: string]: number | null;
@@ -1443,6 +1461,20 @@ export interface components {
             unidades: number;
             /** Valor */
             valor: number;
+        };
+        /**
+         * RiscoDoApp
+         * @description Escrito pelo código; o agente só escolheu o código.
+         */
+        RiscoDoApp: {
+            /** Id */
+            id: string;
+            /** Sku */
+            sku: string;
+            /** Codigo */
+            codigo: string;
+            /** Texto */
+            texto: string;
         };
         /** RodadaDoAgente */
         RodadaDoAgente: {
@@ -1471,6 +1503,11 @@ export interface components {
             data_referencia: string;
             /** Resumo */
             resumo: string | null;
+            /**
+             * Resumo Do App
+             * @default []
+             */
+            resumo_do_app: string[];
             /** Explicacao */
             explicacao: string | null;
             /** Passos */
@@ -1479,6 +1516,8 @@ export interface components {
             rascunhos: components["schemas"]["Rascunho"][];
             /** Pendentes Anteriores */
             pendentes_anteriores: components["schemas"]["Rascunho"][];
+            /** Aprovados Anteriores */
+            aprovados_anteriores: components["schemas"]["Rascunho"][];
             /** Seguradas */
             seguradas: components["schemas"]["SugestaoSegurada"][];
             recomendacao: components["schemas"]["RecomendacaoDeNivel"] | null;
@@ -1648,6 +1687,8 @@ export interface components {
              * @enum {string}
              */
             grupo: "agora" | "proximas" | "fora_do_orcamento";
+            /** Ja Aprovada */
+            ja_aprovada: boolean;
             /** Motivo Orcamento */
             motivo_orcamento: ("margem_negativa_ou_zero" | "nao_cabe_no_saldo" | "depende_da_compra_anterior") | null;
             /** Ordem Aprovacao */
@@ -1706,6 +1747,8 @@ export interface components {
              * @enum {string}
              */
             grupo: "agora" | "proximas" | "fora_do_orcamento";
+            /** Ja Aprovada */
+            ja_aprovada: boolean;
             /** Motivo Orcamento */
             motivo_orcamento: ("margem_negativa_ou_zero" | "nao_cabe_no_saldo" | "depende_da_compra_anterior") | null;
             /** Ordem Aprovacao */

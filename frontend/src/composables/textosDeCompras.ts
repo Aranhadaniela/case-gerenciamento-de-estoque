@@ -74,6 +74,12 @@ export function textoSemAvaliacao(codigos: string[]): string {
   return `${junto.charAt(0).toUpperCase()}${junto.slice(1)}.`
 }
 
+export function textoDosAprovadosAntes(n: number): string {
+  const quantos =
+    n === 1 ? 'Há 1 pedido aprovado' : `Há ${formatarNumero(n)} pedidos aprovados`
+  return `${quantos} antes de os dados ou os parâmetros mudarem. As compras dele${n === 1 ? '' : 's'} não aparecem como "Já aprovada" nesta lista: confira antes de comprar de novo.`
+}
+
 /** "24 un (2 caixas)" */
 export function textoDaQuantidade(unidades: number | null, caixas: number | null): string {
   if (unidades === null) return SEM_CALCULO

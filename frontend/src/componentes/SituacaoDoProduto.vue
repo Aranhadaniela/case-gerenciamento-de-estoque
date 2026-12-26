@@ -30,6 +30,12 @@ const frase = computed(() => {
   return `${quanto}. Por quantos dias dura: ${SEM_CALCULO}.`
 })
 
+// Para cima: não se compra uma fração. A conta detalhada mostra o valor exato.
+const ponto = computed(() => {
+  const exato = s.value.ponto_pedido ?? null
+  return exato === null ? null : Math.ceil(exato - 1e-9)
+})
+
 // Sem leitura de estoque, a API manda capital 0: não é zero, é desconhecido.
 const capital = computed(() =>
   formatarReais((s.value.estoque_atual ?? null) === null ? null : s.value.capital),
@@ -44,9 +50,9 @@ const capital = computed(() =>
       <div>
         <dt>Ponto de pedido</dt>
         <dd>
-          {{ formatarDecimal(s.ponto_pedido ?? null) }}
-          <template v-if="(s.ponto_pedido ?? null) !== null">un</template>
+          {{ ponto === null ? SEM_CALCULO : `${formatarNumero(ponto)} un` }}
         </dd>
+        <dd class="nota">Com o estoque e o que está a caminho neste número, é hora de comprar.</dd>
       </div>
       <div>
         <dt>Unidades em pedidos abertos</dt>
@@ -93,5 +99,6 @@ h2 {
 
 .nota {
   font-size: 0.875rem;
+  font-weight: 400;
 }
 </style>

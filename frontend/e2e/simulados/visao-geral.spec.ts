@@ -9,6 +9,7 @@ import {
   vazia,
 } from '../apoio/simular'
 import { irAte, sobraLateral } from '../apoio/tela'
+import { simularRupturas } from '../apoio/ruptura'
 import { outraVisao, ROTA_VISAO, simularVisao, visaoGeral } from '../apoio/visao'
 import type { Page } from '@playwright/test'
 
@@ -23,9 +24,9 @@ const partes = (page: Page) =>
   page.getByRole('list', { name: 'Partes do estoque' }).getByRole('listitem')
 const linha = (page: Page, titulo: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: titulo }) })
-const PEDIDOS = 'Pedidos a fazer agora'
+const PEDIDOS = 'Compras a fazer agora'
 const PARADOS = 'Estoque parado ainda sem decisão'
-const FALTAS = 'Venda perdida estimada nos últimos 90 dias'
+const FALTAS = 'Receita perdida estimada nos últimos 90 dias'
 const titulo = (page: Page) => page.getByRole('heading', { name: 'Visão geral' })
 
 test('destaque, legenda com todas as partes e as três ações', async ({ page }) => {
@@ -50,15 +51,15 @@ test('destaque, legenda com todas as partes e as três ações', async ({ page }
 
   await expect(linha(page, PEDIDOS)).toContainText('R$ 18.250,75')
   await expect(linha(page, PEDIDOS)).toContainText(
-    '5 pedidos. 2 chegam depois que o estoque acaba.',
+    '5 compras. 2 chegam depois que o estoque acaba.',
   )
   await expect(linha(page, PARADOS)).toContainText('R$ 80.000,00')
-  await expect(linha(page, PARADOS)).toContainText('8 itens esperando decisão.')
+  await expect(linha(page, PARADOS)).toContainText('8 produtos esperando decisão.')
   await expect(linha(page, FALTAS)).toContainText('R$ 5.400,50') // receita, não margem
   await expect(page.getByText('2.100')).toBeHidden()
   for (const [nome, destino] of [
     ['Preparar pedidos', '/preparar-pedidos'],
-    ['Ver itens', '/estoque-parado'],
+    ['Ver produtos', '/estoque-parado'],
     ['Ver faltas', '/ruptura'],
   ] as const) {
     await expect(page.getByRole('main').getByRole('link', { name: nome })).toHaveAttribute(
@@ -130,25 +131,25 @@ test('só "Preparar pedidos" é o botão cheio', async ({ page }) => {
   await page.goto('/')
   const link = (nome: string) => page.getByRole('main').getByRole('link', { name: nome })
   await expect(link('Preparar pedidos')).toHaveCSS('background-color', 'rgb(201, 18, 111)')
-  for (const nome of ['Ver itens', 'Ver faltas']) {
+  for (const nome of ['Ver produtos', 'Ver faltas']) {
     await expect(link(nome)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   }
 })
 
-test('sem pedidos a fazer, os outros botões continuam com contorno', async ({ page }) => {
+test('sem compras a fazer, os outros botões continuam com contorno', async ({ page }) => {
   await simularVisao(
     page,
     outraVisao((v) => Object.assign(v.compras.agora, { sugestoes: 0, valor: 0 })),
   )
   await page.goto('/')
-  for (const nome of ['Ver itens', 'Ver faltas']) {
+  for (const nome of ['Ver produtos', 'Ver faltas']) {
     await expect(page.getByRole('link', { name: nome })).toHaveClass(/secundario/)
   }
 })
 
 for (const [skus, texto] of [
-  [1, '1 item novo, já contado nas partes acima: R$ 300,00.'],
-  [3, '3 itens novos, já contados nas partes acima: R$ 300,00.'],
+  [1, '1 produto novo, já contado nas partes acima: R$ 300,00.'],
+  [3, '3 produtos novos, já contados nas partes acima: R$ 300,00.'],
 ] as const) {
   test(`itens novos: ${skus}`, async ({ page }) => {
     await simularVisao(
@@ -177,9 +178,9 @@ test('nada parado, nenhuma compra e nenhuma falta: diz isso e tira os botões', 
   )
   await page.goto('/')
   await expect(capital(page)).toContainText('Nada parado nos R$ 167,2 mil em estoque.')
-  await expect(linha(page, PEDIDOS)).toContainText('Nenhum pedido para fazer agora.')
-  await expect(linha(page, PARADOS)).toContainText('Nenhum item parado.')
-  await expect(linha(page, FALTAS)).toContainText('Nenhuma venda perdida estimada.')
+  await expect(linha(page, PEDIDOS)).toContainText('Nenhuma compra para fazer agora.')
+  await expect(linha(page, PARADOS)).toContainText('Nenhum produto parado.')
+  await expect(linha(page, FALTAS)).toContainText('Nenhuma receita perdida estimada.')
   await expect(page.getByRole('main').getByRole('link')).toHaveCount(0)
 })
 
@@ -192,7 +193,7 @@ test('tudo decidido e falta sem estimativa', async ({ page }) => {
     }),
   )
   await page.goto('/')
-  await expect(linha(page, PARADOS)).toContainText('Todos os itens parados já têm decisão.')
+  await expect(linha(page, PARADOS)).toContainText('Todos os produtos parados já têm decisão.')
   await expect(linha(page, PARADOS).getByRole('link')).toHaveCount(0)
   await expect(linha(page, FALTAS)).toContainText('não foi possível calcular')
   await expect(linha(page, FALTAS).getByRole('link', { name: 'Ver faltas' })).toBeVisible()
@@ -222,8 +223,8 @@ test('um item só: singular', async ({ page }) => {
     }),
   )
   await page.goto('/')
-  await expect(linha(page, PEDIDOS)).toContainText('1 pedido. Chega depois que o estoque acaba.')
-  await expect(linha(page, PARADOS)).toContainText('1 item esperando decisão.')
+  await expect(linha(page, PEDIDOS)).toContainText('1 compra. Chega depois que o estoque acaba.')
+  await expect(linha(page, PARADOS)).toContainText('1 produto esperando decisão.')
 })
 
 test('null nunca vira zero', async ({ page }) => {
@@ -349,9 +350,10 @@ test('sair antes da resposta: o pedido é cancelado e a outra tela não muda', a
 
 test('só com o teclado, com foco visível, até cada botão', async ({ page }) => {
   await simularVisao(page)
+  await simularRupturas(page)
   await page.goto('/')
   await expect(capital(page)).toBeVisible()
-  for (const nome of ['Preparar pedidos', 'Ver itens', 'Ver faltas']) {
+  for (const nome of ['Preparar pedidos', 'Ver produtos', 'Ver faltas']) {
     await irAte(page, page.getByRole('main').getByRole('link', { name: nome }))
   }
   await page.keyboard.press('Enter')
@@ -385,3 +387,31 @@ test.describe('tela de 360px', () => {
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
 })
+
+for (const [mudancas, esperado, temBotao] of [
+  [{ sugestoes: 5, ja_aprovadas: 2 }, '2 já aprovadas.', true],
+  [{ sugestoes: 5, ja_aprovadas: 1 }, '1 já aprovada.', true],
+  [{ sugestoes: 0, valor: 0, ja_aprovadas: 1 }, 'a compra de agora já foi aprovada', false],
+  [{ sugestoes: 0, valor: 0, ja_aprovadas: 3 }, 'as 3 compras de agora já foram aprovadas', false],
+] as const) {
+  test(`compras já aprovadas: ${esperado}`, async ({ page }) => {
+    await simularVisao(
+      page,
+      outraVisao((v) => Object.assign(v.compras.agora, mudancas)),
+    )
+    await page.goto('/')
+    await expect(linha(page, PEDIDOS)).toContainText(esperado)
+    await expect(linha(page, PEDIDOS).getByRole('link')).toHaveCount(temBotao ? 1 : 0)
+  })
+}
+
+for (const [quantos, frase] of [
+  [1, '1 produto está sem leitura de estoque na data mais recente e ficou fora desta conta.'],
+  [3, '3 produtos estão sem leitura de estoque na data mais recente e ficaram fora desta conta.'],
+] as const) {
+  test(`produtos sem leitura são contados à parte: ${quantos}`, async ({ page }) => {
+    await simularVisao(page, outraVisao((v) => (v.capital_em_estoque.skus_sem_leitura = quantos)))
+    await page.goto('/')
+    await expect(capital(page)).toContainText(frase)
+  })
+}

@@ -1,10 +1,12 @@
 """Rotas do agente no estoque_teste: gravação, marca de "em andamento", assinatura e decisões.
 Modelo falso e dados fictícios."""
+import io
 import json
 import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from app.banco import criar_fabrica_sessoes
@@ -14,9 +16,11 @@ from app.repositorios import espaco_repo
 from app.rotas.agente import obter_cliente_ia
 from app.servicos import agente as servico
 from scripts.gerar_exemplo import PASTA_PADRAO
-from tests.auxiliares_api import CONFIRMA, configurar, criar_cliente, enviar_exemplo, sem_nan
+from tests.auxiliares_api import (CONFIRMA, configurar, criar_cliente, enviar_exemplo, outro_visitante,
+                                   sem_nan)
 from tests.banco_de_teste import apagar_foto, guardar, restaurar
-from tests.modelo_falso import ModeloFalso, agora_e_concluir, chamada, concluir, rascunho
+from tests.modelo_falso import (ModeloFalso, agora_e_concluir, chamada, comparar, concluir,
+                                 posicao, rascunho)
 
 AGORA, AGORA_2 = "SKU-015#1", "SKU-015#2"
 
@@ -93,8 +97,10 @@ def test_rodada_completa_aprovar_e_copiar_a_mensagem(cliente, banco):
     assert cliente.get("/api/agente/rodadas/ultima").json() is None
     rodada = rodar(cliente)
     assert rodada == cliente.get("/api/agente/rodadas/ultima").json()
-    assert rodada["status"] == "concluida" and rodada["modelo"] == "modelo-falso" and rodada["chamadas"] == 1
-    assert [p["ferramenta"] for p in rodada["passos"]] == ["criar_rascunho", "concluir"]
+    assert rodada["status"] == "concluida" and rodada["modelo"] == "modelo-falso" and rodada["chamadas"] == 2
+    assert [p["ferramenta"] for p in rodada["passos"]] == ["comparar_niveis_servico", "criar_rascunho",
+                                                           "recomendar_nivel", "concluir"]
+    assert rodada["recomendacao"]["em_uso"]
     (d,) = rodada["rascunhos"]
     assert d["status"] == "pendente" and d["valor_total"] == pytest.approx(13482.0)
     assert d["itens"][0]["id"] == AGORA and d["nome_fornecedor"] == "Fornecedor Alfa"
@@ -126,14 +132,32 @@ def test_nova_rodada_substitui_so_os_pendentes(cliente):
     assert rodar(cliente)["rascunhos"][0]["itens"][0]["id"] == AGORA
 
 
-def test_incompleta_fica_registrada_e_nao_mexe_nos_rascunhos(cliente):
+def test_incompleta_sem_rascunho_nao_mexe_nos_anteriores(cliente):
     anterior = rodar(cliente)["rascunhos"][0]["id"]
-    modelo(cliente, [rascunho("F01", [AGORA])], [chamada("listar_compras")])
+    modelo(cliente, [chamada("listar_compras")])
     rodada = rodar(cliente)
     assert rodada["status"] == "incompleta" and rodada["chamadas"] == 6 and "limite" in rodada["explicacao"]
     assert rodada["rascunhos"] == [] and rodada["resumo"] is None
     assert [d["id"] for d in rodada["pendentes_anteriores"]] == [anterior]
     decidir(cliente, anterior, "aprovado")
+
+
+def test_chamadas_esgotadas_gravam_o_rascunho_e_substituem_so_o_repetido(cliente):
+    repetido = rodar(cliente)["rascunhos"][0]["id"]  # tem a compra de agora
+    modelo(cliente, [rascunho("F01", [AGORA])], [chamada("listar_compras")])
+    rodada = rodar(cliente)
+    assert rodada["status"] == "incompleta" and "foram guardados" in rodada["explicacao"]
+    (novo,) = rodada["rascunhos"]
+    assert novo["status"] == "pendente" and rodada["pendentes_anteriores"] == []
+    decidir(cliente, repetido, "aprovado", 409, "rascunho_indisponivel")
+
+    # outra rodada que não termina, sem compra em comum: os dois pendentes ficam
+    modelo(cliente, [chamada("segurar_sugestao", id=AGORA, motivo="Depois."), rascunho("F01", ["SKU-017#1"])],
+           [chamada("listar_compras")])
+    terceira = rodar(cliente)
+    assert [d["id"] for d in terceira["pendentes_anteriores"]] == [novo["id"]] and len(terceira["rascunhos"]) == 1
+    assert terceira["seguradas"][0]["id"] == AGORA
+    decidir(cliente, novo["id"], "aprovado")
 
 
 @pytest.mark.parametrize("respostas,opcoes,http,codigo", [
@@ -264,7 +288,7 @@ def test_sem_transacao_aberta_enquanto_espera_o_modelo(cliente, motor_teste):
 
     def olhar(corpo):
         abertas.append(motor_teste.pool.checkedout())
-        return [rascunho("F01", [AGORA])] if len(abertas) == 1 else [concluir()]
+        return [comparar(), rascunho("F01", [AGORA])] if len(abertas) == 1 else [posicao(), concluir()]
 
     modelo(cliente, olhar)
     rodar(cliente)
@@ -350,3 +374,180 @@ def test_segunda_compra_so_e_aprovada_depois_da_primeira(cliente, banco):
     decidir(cliente, primeiro, "descartado", 409, "compra_posterior_aprovada")
     decidir(cliente, segundo, "descartado")
     decidir(cliente, primeiro, "descartado")
+
+
+# ------------------------------------------------------------------ aprovados de rodadas anteriores
+
+def aprovados(cliente):
+    return [d["id"] for d in cliente.get("/api/agente/rodadas/ultima").json()["aprovados_anteriores"]]
+
+
+def test_aprovado_continua_visivel_depois_de_outra_rodada(cliente):
+    primeiro = rodar(cliente)["rascunhos"][0]["id"]
+    decidir(cliente, primeiro, "aprovado")
+    assert aprovados(cliente) == []  # é da última rodada: já está em `rascunhos`
+
+    nova = rodar(cliente)
+    assert [d["id"] for d in nova["aprovados_anteriores"]] == [primeiro] == aprovados(cliente)
+    assert nova["aprovados_anteriores"][0]["status"] == "aprovado"
+    assert nova["rascunhos"] == [] and nova["pendentes_anteriores"] == []
+    assert cliente.get(f"/api/agente/rascunhos/{primeiro}/mensagem").status_code == 200
+    assert outro_visitante(cliente).get("/api/agente/rodadas/ultima").json() is None
+
+    decidir(cliente, primeiro, "descartado")
+    assert aprovados(cliente) == []
+
+
+def test_outro_visitante_com_rodada_propria_nao_ve_o_aprovado_alheio(cliente, motor_teste):
+    decidir(cliente, rodar(cliente)["rascunhos"][0]["id"], "aprovado")
+    rodar(cliente)
+    outro = outro_visitante(cliente)
+    enviar_exemplo(outro)
+    assert rodar(outro)["aprovados_anteriores"] == []
+
+
+def test_aprovados_do_mais_recente_para_o_mais_antigo_e_desatualizado(cliente, banco):
+    antigo = rodar(cliente)["rascunhos"][0]["id"]
+    decidir(cliente, antigo, "aprovado")
+    assert cliente.put("/api/parametros", json=parametros(orcamento_90_dias=60000)).status_code == 200
+    recente = rodar(cliente)["rascunhos"][0]["id"]  # dados novos: a compra entra de novo
+    decidir(cliente, recente, "aprovado")
+    rodar(cliente)
+    assert aprovados(cliente) == [recente, antigo]
+
+    with banco() as s:  # vale a hora da decisão, não a ordem de criação
+        s.get(RascunhoPedidoModelo, antigo).decidido_em = datetime.now() + timedelta(hours=1)
+        s.commit()
+    assert aprovados(cliente) == [antigo, recente]
+
+    decidir(cliente, antigo, "descartado", 409, "rascunho_desatualizado")
+    assert aprovados(cliente) == [antigo, recente]
+
+
+# ------------------------------------------------------------------ datas com hora
+
+def test_datas_com_hora_saem_com_fuso(cliente):
+    rodada = rodar(cliente)
+    decidido = decidir(cliente, rodada["rascunhos"][0]["id"], "aprovado")
+    situacao = cliente.get("/api/situacao").json()
+    for texto in (rodada["iniciada_em"], decidido["decidido_em"], situacao["ultima_carga"]["carregada_em"],
+                  situacao["espaco"]["expira_em"]):
+        lida = datetime.fromisoformat(texto)
+        assert lida.tzinfo is not None, texto
+    # o mesmo instante do relógio que gravou
+    assert abs(datetime.fromisoformat(rodada["iniciada_em"]) - datetime.now(timezone.utc)) < timedelta(minutes=2)
+
+
+# ------------------------------------------------------------------ compras já aprovadas nas telas
+
+def telas(cliente):
+    """(sugestões marcadas em Compras, na ficha e na Visão geral)."""
+    compras = cliente.get("/api/compras-sugeridas").json()
+    marcadas = {f"{s['sku']}" for s in compras["sugestoes"] if s["ja_aprovada"]}
+    return compras, marcadas, cliente.get("/api/visao-geral").json()["compras"]["agora"]
+
+
+def rascunho_aprovado(cliente):
+    return decidir(cliente, rodar(cliente)["rascunhos"][0]["id"], "aprovado")
+
+
+def test_aprovar_e_descartar_marcam_e_desmarcam(cliente):
+    antes_compras, marcadas, antes = telas(cliente)
+    assert marcadas == set() and antes["ja_aprovadas"] == 0
+
+    pedido = rascunho_aprovado(cliente)
+    compras, marcadas, agora = telas(cliente)
+    ids = {i["id"] for i in pedido["itens"]}
+    assert marcadas == {i.split("#")[0] for i in ids}
+    assert sum(s["ja_aprovada"] for s in compras["sugestoes"]) == len(ids)
+    no_primeiro_dia = [s for s in compras["sugestoes"] if s["ja_aprovada"] and s["grupo"] == "agora"]
+    assert agora["ja_aprovadas"] == len(no_primeiro_dia) >= 1
+    assert agora["sugestoes"] == antes["sugestoes"] - len(no_primeiro_dia)
+    assert agora["valor"] == pytest.approx(antes["valor"] - sum(s["valor"] for s in no_primeiro_dia))
+    # o orçamento e a conta não mudam
+    assert compras["totais"] == antes_compras["totais"]
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 0
+    sku = AGORA.split("#")[0]
+    ficha = cliente.get(f"/api/skus/{sku}").json()["sugestoes_compra"]
+    assert [s["ja_aprovada"] for s in ficha][0] is True
+
+    decidir(cliente, pedido["id"], "descartado")
+    assert telas(cliente)[1:] == (set(), antes)
+
+
+def test_compra_antecipada_fica_marcada_sem_mexer_no_que_falta_agora(cliente):
+    _, _, antes = telas(cliente)
+    modelo(cliente, [comparar(), rascunho("F01", [AGORA, "SKU-017#1"])], [posicao(), concluir()])
+    pedido = rascunho_aprovado(cliente)
+    assert [i["sku"] for i in pedido["itens"] if i["dias_antecipados"]] == ["SKU-017"]
+    compras, marcadas, agora = telas(cliente)
+    assert marcadas == {"SKU-015", "SKU-017"}
+    antecipada = [s for s in compras["sugestoes"] if s["ja_aprovada"] and s["sku"] == "SKU-017"]
+    assert [s["grupo"] for s in antecipada] == ["proximas"]  # continua onde a conta a pôs
+    # só a compra que era de agora sai do que falta fazer
+    assert agora["ja_aprovadas"] == 1 and agora["sugestoes"] == antes["sugestoes"] - 1
+
+
+def test_parametro_mudado_depois_de_aprovar(cliente):
+    rascunho_aprovado(cliente)
+    assert cliente.put("/api/parametros", json=parametros(orcamento_90_dias=60000)).status_code == 200
+    compras, marcadas, agora = telas(cliente)
+    assert marcadas == set() and agora["ja_aprovadas"] == 0
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 1
+
+
+def test_outro_visitante_nao_ve_a_marca(cliente):
+    rascunho_aprovado(cliente)
+    outro = outro_visitante(cliente)
+    enviar_exemplo(outro)
+    assert outro.put("/api/parametros", json=parametros()).status_code == 200
+    compras, marcadas, agora = telas(outro)
+    assert marcadas == set() and agora["ja_aprovadas"] == 0
+    assert compras["pedidos_aprovados_antes_da_mudanca"] == 0
+
+
+def test_planilha_diz_o_que_ja_foi_aprovado(cliente):
+    pedido = rascunho_aprovado(cliente)
+    livro = load_workbook(io.BytesIO(cliente.get("/api/compras-sugeridas/planilha").content))
+    marcados = 0
+    for aba in ("Dentro do orçamento", "Fora do orçamento"):
+        cabecalho = [c.value for c in livro[aba][1]]
+        coluna = cabecalho.index("já aprovada")
+        marcados += sum(linha[coluna] == "sim" for linha in livro[aba].iter_rows(min_row=2, values_only=True))
+    assert marcados == len(pedido["itens"])
+
+
+def test_resumo_dos_passos_no_singular_e_no_plural(cliente):
+    modelo(cliente, [chamada("detalhar_skus", skus=["SKU-015"]), rascunho("F01", [AGORA]), comparar()],
+           [posicao(), concluir()])
+    resumos = [p["resumo"] for p in rodar(cliente)["passos"]]
+    assert resumos[:2] == ["1 produto detalhado.", "Rascunho para o Fornecedor F01 com 1 compra."]
+
+
+def test_rodada_gravada_leva_o_que_o_simulador_indica(cliente):
+    rodada = rodar(cliente)  # o roteiro padrão mantém o atual, que não é o do Simulador
+    assert rodada["recomendacao"]["niveis_do_simulador"] == {"A": 0.99, "B": 0.99, "C": 0.99}
+    modelo(cliente, [comparar()], [rascunho("F01", [AGORA]), posicao("uniforme_0.99"), concluir()])
+    assert rodar(cliente)["recomendacao"]["niveis_do_simulador"] is None
+
+
+def test_riscos_e_frases_do_app_sao_gravados_e_rodada_antiga_abre(cliente, banco):
+    usar = {"id": AGORA, "codigo": "prazo_varia_muito"}
+    modelo(cliente, [comparar()], [rascunho("F01", [AGORA], riscos=[usar]), posicao(),
+                                   chamada("concluir", resumo="Feito.", principal_risco=usar)])
+    rodada = rodar(cliente)
+    assert rodada["rascunhos"][0]["riscos"][0]["texto"].startswith("O prazo de entrega varia muito")
+    assert rodada["resumo_do_app"][0].startswith("Principal risco") and len(rodada["resumo_do_app"]) == 2
+    assert rodada["recomendacao"]["comparacao_com_o_simulador"]
+
+    # como as rodadas gravadas antes: riscos em texto, sem frases nem comparação
+    with banco() as s:
+        gravada = s.query(RodadaAgenteModelo).one()
+        gravada.passos = [{k: v for k, v in p.items() if k != "frases_do_app"} for p in gravada.passos]
+        gravada.recomendacao = {k: v for k, v in gravada.recomendacao.items()
+                                if k not in ("comparacao_com_o_simulador", "niveis_do_simulador")}
+        s.query(RascunhoPedidoModelo).one().riscos = ["O fornecedor pode atrasar."]
+        s.commit()
+    antiga = cliente.get("/api/agente/rodadas/ultima").json()
+    assert antiga["rascunhos"][0]["riscos"] == ["O fornecedor pode atrasar."]
+    assert antiga["resumo_do_app"] == [] and antiga["recomendacao"]["comparacao_com_o_simulador"] == []

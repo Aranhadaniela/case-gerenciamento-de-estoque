@@ -1,39 +1,45 @@
-// A aba de Compras e quantas linhas (ou produtos, fora do orçamento) cada uma mostra ficam no endereço: voltar da ficha, ou
-// recarregar, não perde o lugar.
-import { reactive, ref, watch } from 'vue'
+// A aba aberta e quantos itens cada uma mostra ficam no endereço: voltar da ficha, ou recarregar,
+// não perde o lugar.
+import { reactive, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GRUPOS, type Grupo } from './textosDeCompras'
+import type { Grupo } from './textosDeCompras'
 
 export const POR_VEZ: Record<Grupo, number> = { agora: 50, proximas: 50, fora_do_orcamento: 20 }
 
-export function useAbaNoEndereco() {
+/**
+ * `porVez`: quantos itens cada aba mostra de cada vez. A primeira chave é a inicial.
+ * `nome`: o parâmetro do endereço que guarda a escolhida.
+ */
+export function useAbaNoEndereco<T extends string>(porVez: Record<T, number>, nome = 'aba') {
   const rota = useRoute()
   const roteador = useRouter()
+  const ids = Object.keys(porVez) as T[]
+  const inicial = ids[0]!
 
-  const quantas = (valor: unknown, grupo: Grupo) => {
+  const quantas = (valor: unknown, aba: T) => {
     const n = Number(valor)
-    return Number.isInteger(n) && n > POR_VEZ[grupo] ? n : POR_VEZ[grupo]
+    return Number.isInteger(n) && n > porVez[aba] ? n : porVez[aba]
   }
-  const ativa = ref<Grupo>('agora')
-  const limites = reactive<Record<Grupo, number>>({ agora: 0, proximas: 0, fora_do_orcamento: 0 })
+  const ativa = ref(inicial) as Ref<T>
+  const limites = reactive({ ...porVez }) as Record<T, number>
 
-  // O endereço manda: clicar em "Compras" no menu, já em Compras, volta ao começo.
+  // O endereço manda: clicar no item do menu, já na tela, volta ao começo.
   const onde = rota.path
   watch(
     () => rota.query,
     (consulta) => {
       if (rota.path !== onde) return // saindo da tela
-      ativa.value = GRUPOS.find((g) => g.id === consulta.aba)?.id ?? 'agora'
-      for (const { id } of GRUPOS) limites[id] = quantas(consulta[id], id)
+      ativa.value = ids.find((id) => id === consulta[nome]) ?? inicial
+      for (const id of ids) limites[id] = quantas(consulta[id], id)
     },
     { immediate: true },
   )
 
   watch([ativa, limites], () => {
     const consulta: Record<string, string> = {}
-    if (ativa.value !== 'agora') consulta.aba = ativa.value
-    for (const { id } of GRUPOS) {
-      if (limites[id] > POR_VEZ[id]) consulta[id] = String(limites[id])
+    if (ativa.value !== inicial) consulta[nome] = ativa.value
+    for (const id of ids) {
+      if (limites[id] > porVez[id]) consulta[id] = String(limites[id])
     }
     void roteador.replace({ query: consulta }) // replace: não enche o histórico
   })

@@ -24,6 +24,7 @@ export const visaoGeral: VisaoGeral = {
       { codigo: 'nao_avaliado', skus: 1, capital: 0 },
     ],
     itens_novos: { skus: 0, capital: 0 },
+    skus_sem_leitura: 0,
   },
   estoque_parado: {
     skus_parados: 10,
@@ -49,6 +50,7 @@ export const visaoGeral: VisaoGeral = {
       valor: 18250.75,
       data_limite: '2026-07-02',
       chegam_depois_da_falta: 2,
+      ja_aprovadas: 0,
     },
     proximas_sugestoes: 0,
     proximas_valor: 0,

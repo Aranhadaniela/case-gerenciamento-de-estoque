@@ -1,4 +1,4 @@
-// Segura a saída da tela quando há mudanças não salvas.
+// Segura o que descartaria mudanças não salvas: sair da tela, ou o que a tela pedir.
 import { onMounted, onUnmounted, ref, shallowRef, type Ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 
@@ -12,13 +12,16 @@ export function useSaidaSemSalvar(mudou: Readonly<Ref<boolean>>) {
     perguntando.value = false
   }
 
-  // Troca de tela: a navegação fica esperando a resposta dada na própria página.
-  onBeforeRouteLeave(() => {
-    if (!mudou.value) return true
+  /** Sem nada a perder, responde na hora; senão, pergunta na própria página. */
+  function confirmar(): Promise<boolean> {
+    if (!mudou.value) return Promise.resolve(true)
     responder.value?.(false) // um pedido anterior que ficou sem resposta
     perguntando.value = true
     return new Promise<boolean>((resolver) => (responder.value = resolver))
-  })
+  }
+
+  // Troca de tela: a navegação fica esperando a resposta.
+  onBeforeRouteLeave(() => confirmar())
 
   // Fechar ou recarregar a aba: só o aviso do próprio navegador é possível.
   const avisarAoFechar = (evento: BeforeUnloadEvent) => {
@@ -27,5 +30,5 @@ export function useSaidaSemSalvar(mudou: Readonly<Ref<boolean>>) {
   onMounted(() => window.addEventListener('beforeunload', avisarAoFechar))
   onUnmounted(() => window.removeEventListener('beforeunload', avisarAoFechar))
 
-  return { perguntando, decidir }
+  return { perguntando, decidir, confirmar }
 }

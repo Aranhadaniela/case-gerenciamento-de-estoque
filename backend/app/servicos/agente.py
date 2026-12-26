@@ -3,11 +3,9 @@
 Nenhuma transação fica aberta enquanto se espera o modelo. Uma rodada por vez, marcada no banco
 (app/repositorios/agente_repo.py). Tudo é gravado no fim, em uma transação, depois de conferir de
 novo a assinatura dos dados."""
-import hashlib
 import time
 from datetime import datetime, timedelta
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.agente import erros
@@ -17,25 +15,16 @@ from app.agente.execucao import executar
 from app.agente.mensagem import montar_mensagem
 from app.banco import TRAVA_USO_IA, travar_transacao
 from app.config import Configuracoes
-from app.esquemas.parametros import Parametros
 from app.modelos import ItemRascunhoModelo, RascunhoPedidoModelo, RodadaAgenteModelo
 from app.repositorios import acoes_repo, agente_repo, espaco_repo
 from app.servicos import espacos
+from app.servicos.aprovadas import assinar
 from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.espacos import Visitante
 from app.servicos.excecoes import DadosNaoCarregados, ParametrosAusentes
 
 
 # ------------------------------------------------------------------ travas
-
-def assinar(tabelas: dict[str, pd.DataFrame], parametros: Parametros) -> str:
-    resumo = hashlib.sha256()
-    for nome in sorted(tabelas):
-        colunas = sorted(tabelas[nome].columns)
-        resumo.update(nome.encode())
-        resumo.update(tabelas[nome][colunas].sort_values(colunas).to_csv(index=False).encode())
-    resumo.update(parametros.model_dump_json().encode())
-    return resumo.hexdigest()
 
 
 # ------------------------------------------------------------------ rodada
@@ -117,8 +106,11 @@ def _gravar(sessao: Session, visitante: Visitante, dono: str, assinatura: str, c
                                      "recomendacao")})
     sessao.add(rodada)
     sessao.flush()
-    if resultado["status"] == "concluida":
-        agente_repo.substituir_pendentes(sessao, espaco_id)
+    if resultado["status"] == "concluida" or resultado["rascunhos"]:
+        # Rodada que não terminou só substitui os pendentes que repetem alguma compra dela.
+        agente_repo.substituir_pendentes(
+            sessao, espaco_id, None if resultado["status"] == "concluida" else
+            [i["id"] for r in resultado["rascunhos"] for i in r["itens"]])
         nomes = dict(contexto.tabelas["fornecedores"][["fornecedor", "nome_fornecedor"]].itertuples(index=False))
         for r in resultado["rascunhos"]:
             rascunho = RascunhoPedidoModelo(
@@ -151,10 +143,13 @@ def ultima(sessao: Session, espaco_id: int) -> dict | None:
     return {c: getattr(rodada, c) for c in (
         "id", "iniciada_em", "duracao_segundos", "modelo", "status", "chamadas", "data_referencia", "resumo",
         "explicacao", "passos", "seguradas", "recomendacao", "ja_aprovadas")} | {
+        "resumo_do_app": next((p["frases_do_app"] for p in rodada.passos if p.get("frases_do_app")), []),
         "rascunhos": [_rascunho(sessao, r)
                       for r in agente_repo.rascunhos_da_rodada(sessao, espaco_id, rodada.id)],
         "pendentes_anteriores": [_rascunho(sessao, r) for r in
-                                 agente_repo.pendentes_de_outras_rodadas(sessao, espaco_id, rodada.id)]}
+                                 agente_repo.pendentes_de_outras_rodadas(sessao, espaco_id, rodada.id)],
+        "aprovados_anteriores": [_rascunho(sessao, r) for r in
+                                 agente_repo.aprovados_de_outras_rodadas(sessao, espaco_id, rodada.id)]}
 
 
 # ------------------------------------------------------------------ decisão e mensagem

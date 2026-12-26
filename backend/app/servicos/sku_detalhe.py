@@ -14,6 +14,7 @@ from app.dados.limpeza import data_de_referencia
 from app.esquemas.parametros import Parametros
 from app.repositorios import acoes_repo, dados_repo
 from app.servicos import compras as servico_compras
+from app.servicos.aprovadas import do_espaco as aprovadas_do_espaco
 from app.servicos.entradas import Escopo, carregar_entradas, preparar
 from app.servicos.excecoes import DadosNaoCarregados, SkuNaoEncontrado
 from app.servicos.listagens import (OBSERVACAO_COMPRAS, cadastro_com_classe, registro_da_sugestao,
@@ -139,7 +140,7 @@ def _serie(sku, tabelas, campanhas, data_ref, periodo) -> list[dict]:
 
 
 def calcular_de_tabelas(tabelas: dict, parametros: Parametros, sku: str, periodo: str = "90d",
-                        acoes: dict | None = None) -> dict:
+                        acoes: dict | None = None, aprovadas: frozenset[str] = frozenset()) -> dict:
     cad = tabelas["skus"].set_index("sku")
     if sku not in cad.index:
         raise SkuNaoEncontrado(sku)
@@ -151,7 +152,7 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, sku: str, periodo
                           data_ref - pd.Timedelta(days=k.JANELA_DEMANDA_DIAS - 1), data_ref)
 
     cadastro = cadastro_com_classe(tabelas, data_ref)
-    s = sugestoes_enriquecidas(com, cadastro)
+    s = sugestoes_enriquecidas(com, cadastro, aprovadas)
     s = s[s["sku"] == sku].sort_values("ordem_no_sku")
     sugestoes = []
     for _, linha in s.iterrows():
@@ -183,7 +184,8 @@ def calcular_de_tabelas(tabelas: dict, parametros: Parametros, sku: str, periodo
 
 def calcular(sessao: Session, escopo: Escopo, sku: str, periodo: str = "90d") -> dict:
     tabelas, parametros = carregar_entradas(sessao, escopo)
-    return calcular_de_tabelas(tabelas, parametros, sku, periodo, acoes_repo.listar_acoes(sessao, escopo.espaco_id))
+    return calcular_de_tabelas(tabelas, parametros, sku, periodo, acoes_repo.listar_acoes(sessao, escopo.espaco_id),
+                               aprovadas_do_espaco(sessao, escopo, tabelas, parametros).ids)
 
 
 def listar_skus(sessao: Session, escopo: Escopo) -> list[dict]:

@@ -1,10 +1,11 @@
 """Base dos esquemas de resposta: nunca sai NaN, infinito, tipo do numpy nem Timestamp no JSON."""
 import math
 from datetime import date, datetime
+from typing import Annotated
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
 
 
 def limpar(valor):
@@ -27,6 +28,15 @@ def limpar(valor):
     if isinstance(valor, datetime):
         return valor
     return valor
+
+
+def _com_fuso(valor: datetime) -> datetime:
+    """As colunas sem fuso guardam o relógio local do servidor: é com o fuso dele que a data sai."""
+    return valor.astimezone() if valor.tzinfo is None else valor
+
+
+# Para toda data com hora que sai da API. Sem o fuso, o navegador a leria no horário dele.
+DataHora = Annotated[datetime, AfterValidator(_com_fuso)]
 
 
 class Esquema(BaseModel):

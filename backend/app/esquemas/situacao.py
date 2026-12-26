@@ -1,8 +1,8 @@
 """Situação do sistema e carga de dados."""
-from datetime import date, datetime
+from datetime import date
 from typing import Literal
 
-from app.esquemas.base import Aviso, Esquema
+from app.esquemas.base import Aviso, DataHora, Esquema
 
 
 class ArquivoCarga(Esquema):
@@ -18,13 +18,13 @@ class AjusteCarga(Esquema):
 
 
 class UltimaCarga(Esquema):
-    carregada_em: datetime
+    carregada_em: DataHora
     arquivos: list[ArquivoCarga]
     ajustes: list[AjusteCarga]
 
 
 class Espaco(Esquema):
-    expira_em: datetime | None  # null = este visitante não tem espaço
+    expira_em: DataHora | None  # null = este visitante não tem espaço
     expirado: bool  # o cookie era de um espaço que não existe mais
 
 

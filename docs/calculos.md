@@ -199,7 +199,7 @@ prioridade          = margem protegida ÷ valor da compra
 ```
 
 - Escolhe sempre a sugestão de **maior prioridade** que **cabe no saldo** (empate: ordem do código do SKU).
-- A segunda compra de um SKU só concorre depois que a primeira for aprovada. Se a primeira ficar de fora, as seguintes também.
+- A segunda compra de um SKU só concorre depois que a primeira couber no orçamento. Se a primeira ficar de fora, as seguintes também.
 - Margem unitária zero ou negativa: a compra fica fora (`margem_negativa_ou_zero`).
 - Compra sem unidades protegidas (só reforça o estoque de segurança) tem prioridade 0.
 - Pedidos em aberto **não consomem** o orçamento (aparecem à parte).
@@ -211,9 +211,9 @@ prioridade          = margem protegida ÷ valor da compra
 
 | SKU | Valor | Margem protegida | Prioridade | Resultado |
 |---|---|---|---|---|
-| SKU-A | 400 | 800 | 2,0 | aprovada em 1º (saldo 400) |
+| SKU-A | 400 | 800 | 2,0 | cabe em 1º (saldo 400) |
 | SKU-C | 500 | 1.000 | 2,0 | **não cabe** (500 > 400) |
-| SKU-B | 300 | 300 | 1,0 | aprovada em 2º (saldo 100) |
+| SKU-B | 300 | 300 | 1,0 | cabe em 2º (saldo 100) |
 
 ## 10. Simulador de nível de serviço
 

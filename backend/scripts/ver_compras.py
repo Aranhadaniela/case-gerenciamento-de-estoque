@@ -42,7 +42,7 @@ def mostrar_totais(tabelas, parametros) -> int:
     print(f"  fora do orçamento:   {_reais(t['fora_do_orcamento'])} ({t['sugestoes_fora']} sugestões)")
     print(f"  saldo do orçamento:  {_reais(t['saldo'])}")
     print(f"Margem protegida (dentro): {_reais(t['margem_protegida'])} | margem em risco (fora): {_reais(t['margem_em_risco'])}")
-    print(f"SKUs com todas as compras aprovadas: {t['skus_todas_aprovadas']} | só parte: {t['skus_parte_aprovada']} "
+    print(f"SKUs com todas as compras dentro do orçamento: {t['skus_todas_aprovadas']} | só parte: {t['skus_parte_aprovada']} "
           f"| nenhuma: {t['skus_nenhuma_aprovada']}")
     a = t["pedidos_em_aberto"]
     print(f"Pedidos em aberto (já assumidos, fora do orçamento): {a['pedidos']} pedidos, {a['unidades']} un, "

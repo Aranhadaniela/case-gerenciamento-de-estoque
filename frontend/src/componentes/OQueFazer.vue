@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { formatarNumero, formatarReais, SEM_CALCULO } from '@/composables/formatos'
+import { perdaIncalculavel } from '@/composables/textosDaRuptura'
 import type { VisaoGeral } from '@/tipos/api'
 
 const props = defineProps<{ visao: VisaoGeral }>()
@@ -14,48 +15,63 @@ interface Linha {
   botao?: { texto: string; destino: string; principal?: boolean }
 }
 
-function pedidos(): Linha {
-  const { sugestoes, valor, chegam_depois_da_falta: atrasados } = props.visao.compras.agora
-  const titulo = 'Pedidos a fazer agora'
-  if (sugestoes === 0) return { titulo, frase: 'Nenhum pedido para fazer agora.' }
+function compras(): Linha {
+  const agora = props.visao.compras.agora
+  const { sugestoes, valor, chegam_depois_da_falta: atrasados, ja_aprovadas: feitas } = agora
+  const titulo = 'Compras a fazer agora'
+  if (sugestoes === 0) {
+    if (!feitas) return { titulo, frase: 'Nenhuma compra para fazer agora.' }
+    const frase =
+      feitas === 1
+        ? 'Não falta nenhuma: a compra de agora já foi aprovada.'
+        : `Não falta nenhuma: as ${formatarNumero(feitas)} compras de agora já foram aprovadas.`
+    return { titulo, frase }
+  }
+  const aprovadas = !feitas
+    ? ''
+    : feitas === 1
+      ? ' 1 já aprovada.'
+      : ` ${formatarNumero(feitas)} já aprovadas.`
   const um = sugestoes === 1
-  const quantos = um ? '1 pedido.' : `${formatarNumero(sugestoes)} pedidos.`
+  const quantos = um ? '1 compra.' : `${formatarNumero(sugestoes)} compras.`
   let chegada: string
   if (atrasados === null) chegada = `Quantos chegam depois que o estoque acaba: ${SEM_CALCULO}.`
   else if (um) chegada = atrasados ? 'Chega depois que o estoque acaba.' : 'Chega antes de o estoque acabar.'
-  else if (atrasados === 0) chegada = 'Nenhum chega depois que o estoque acaba.'
+  else if (atrasados === 0) chegada = 'Nenhuma chega depois que o estoque acaba.'
   else if (atrasados === 1) chegada = '1 chega depois que o estoque acaba.'
   else chegada = `${formatarNumero(atrasados)} chegam depois que o estoque acaba.`
   return {
     titulo,
     valor: formatarReais(valor),
-    frase: `${quantos} ${chegada}`,
+    frase: `${quantos} ${chegada}${aprovadas}`,
     botao: { texto: 'Preparar pedidos', destino: '/preparar-pedidos', principal: true },
   }
 }
 
 function parados(): Linha {
-  const { para_decidir: itens, skus_parados, capital_para_decidir } = props.visao.estoque_parado
+  const { para_decidir: quantos, skus_parados, capital_para_decidir } = props.visao.estoque_parado
   const titulo = 'Estoque parado ainda sem decisão'
-  if (skus_parados === 0) return { titulo, frase: 'Nenhum item parado.' }
-  if (itens === 0) return { titulo, frase: 'Todos os itens parados já têm decisão.' }
+  if (skus_parados === 0) return { titulo, frase: 'Nenhum produto parado.' }
+  if (quantos === 0) return { titulo, frase: 'Todos os produtos parados já têm decisão.' }
   return {
     titulo,
     valor: formatarReais(capital_para_decidir),
-    frase: itens === 1 ? '1 item esperando decisão.' : `${formatarNumero(itens)} itens esperando decisão.`,
-    botao: { texto: 'Ver itens', destino: '/estoque-parado' },
+    frase:
+      quantos === 1
+        ? '1 produto esperando decisão.'
+        : `${formatarNumero(quantos)} produtos esperando decisão.`,
+    botao: { texto: 'Ver produtos', destino: '/estoque-parado' },
   }
 }
 
 function faltas(): Linha {
   const { receita_perdida, dias_sem_estimativa } = props.visao.ruptura.ultimos_90_dias
-  const titulo = 'Venda perdida estimada nos últimos 90 dias'
+  const titulo = 'Receita perdida estimada nos últimos 90 dias'
   const botao = { texto: 'Ver faltas', destino: '/ruptura' }
-  // Zero com dias sem estimativa não é "nada perdido": não se sabe quanto foi.
-  if (receita_perdida === 0 && dias_sem_estimativa > 0) {
+  if (perdaIncalculavel({ receita_perdida, dias_sem_estimativa })) {
     return { titulo, valor: SEM_CALCULO, frase: 'Houve falta de produto sem dados para estimar.', botao }
   }
-  if (receita_perdida === 0) return { titulo, frase: 'Nenhuma venda perdida estimada.' }
+  if (receita_perdida === 0) return { titulo, frase: 'Nenhuma receita perdida estimada.' }
   return {
     titulo,
     valor: formatarReais(receita_perdida),
@@ -64,7 +80,7 @@ function faltas(): Linha {
   }
 }
 
-const linhas = computed(() => [pedidos(), parados(), faltas()])
+const linhas = computed(() => [compras(), parados(), faltas()])
 </script>
 
 <template>

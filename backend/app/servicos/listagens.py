@@ -18,6 +18,8 @@ from app.repositorios import acoes_repo, dados_repo
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import rupturas as servico_rupturas
+from app.servicos.aprovadas import Aprovadas
+from app.servicos.aprovadas import do_espaco as aprovadas_do_espaco
 from app.servicos.entradas import Escopo, carregar_entradas
 from app.servicos.excecoes import DadosNaoCarregados, SkuNaoEncontrado
 
@@ -61,11 +63,15 @@ def filtrar(df: pd.DataFrame, fornecedor=None, categoria=None, classe=None) -> p
 
 # ------------------------------------------------------------------ compras
 
-def sugestoes_enriquecidas(resultado: dict, cadastro: pd.DataFrame) -> pd.DataFrame:
+def sugestoes_enriquecidas(resultado: dict, cadastro: pd.DataFrame,
+                           aprovadas: frozenset[str] = frozenset()) -> pd.DataFrame:
     """Sugestões com grupo, descrição e categoria. Só acrescenta informação; nada é recalculado."""
     s = juntar_cadastro(resultado["sugestoes"], cadastro)
     primeiro_dia = resultado["data_referencia"] + pd.Timedelta(days=1)
     s["grupo"] = [classificar_grupo(sit, d, primeiro_dia) for sit, d in zip(s["situacao"], s["data_pedido"])]
+    # dtype=bool mesmo sem nenhuma sugestão: um filtro vazio de outro tipo apagaria as colunas
+    s["ja_aprovada"] = pd.Series([f"{sku}#{int(ordem)}" in aprovadas for sku, ordem in zip(s["sku"], s["ordem_no_sku"])],
+                                 index=s.index, dtype=bool)
     return s
 
 
@@ -74,7 +80,7 @@ def registro_da_sugestao(r: pd.Series, revisao_dias: int) -> dict:
     caixa = bool(r["caixa"])
     return {
         "sku": r["sku"], "descricao": r["descricao"], "categoria": r["categoria"], "fornecedor": r["fornecedor"],
-        "classe": r["classe"], "grupo": r["grupo"],
+        "classe": r["classe"], "grupo": r["grupo"], "ja_aprovada": bool(r["ja_aprovada"]),
         "motivo_orcamento": CODIGO_MOTIVO_ORCAMENTO.get(r["motivo_orcamento"]) if r["motivo_orcamento"] else None,
         "ordem_aprovacao": None if pd.isna(r["ordem_aprovacao"]) else int(r["ordem_aprovacao"]),
         "data_limite": r["data_pedido"], "chegada_prevista": r["chegada_prevista"],
@@ -107,10 +113,10 @@ def totais_de_compras(s: pd.DataFrame, geral: dict | None) -> dict:
 
 
 def listar_compras(resultado: dict, tabelas: dict, parametros: Parametros, fornecedor=None, categoria=None,
-                   classe=None, grupo=None) -> dict:
+                   classe=None, grupo=None, aprovadas: Aprovadas = Aprovadas()) -> dict:
     data_ref = resultado["data_referencia"]
     cadastro = cadastro_com_classe(tabelas, data_ref)
-    s = sugestoes_enriquecidas(resultado, cadastro)
+    s = sugestoes_enriquecidas(resultado, cadastro, aprovadas.ids)
     filtrado = filtrar(s, fornecedor, categoria, classe)
     if grupo is not None:
         filtrado = filtrado[filtrado["grupo"] == grupo]
@@ -128,6 +134,7 @@ def listar_compras(resultado: dict, tabelas: dict, parametros: Parametros, forne
         "totais_filtro": totais_de_compras(filtrado, None),
         "sugestoes": [registro_da_sugestao(r, parametros.periodo_revisao_dias) for _, r in filtrado.iterrows()],
         "nao_avaliados": nao_avaliados,
+        "pedidos_aprovados_antes_da_mudanca": aprovadas.pedidos_antes_da_mudanca,
         "fatores_campanha": resultado["fatores_campanha"],
         "alertas": [{"codigo": a["tipo"], "sku": a["sku"], "mensagem": a["mensagem"]} for a in resultado["alertas"]],
         "pedidos_em_aberto": geral["pedidos_em_aberto"],
@@ -139,7 +146,8 @@ def listar_compras(resultado: dict, tabelas: dict, parametros: Parametros, forne
 def compras(sessao: Session, escopo: Escopo, **filtros) -> dict:
     tabelas, parametros = carregar_entradas(sessao, escopo)
     resultado = servico_compras.calcular_de_tabelas(tabelas, parametros)
-    return listar_compras(resultado, tabelas, parametros, **filtros)
+    feitas = aprovadas_do_espaco(sessao, escopo, tabelas, parametros)
+    return listar_compras(resultado, tabelas, parametros, aprovadas=feitas, **filtros)
 
 
 # ------------------------------------------------------------------ rupturas

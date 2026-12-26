@@ -5,6 +5,7 @@ import pytest
 from openpyxl import Workbook
 from pydantic import ValidationError
 
+from app.dados.leitor import ARQUIVOS
 from app.esquemas.estoque_parado import DecisaoEntrada
 from app.esquemas.parametros import Parametros
 from app.servicos import carga_dados, espacos, planilha
@@ -48,9 +49,76 @@ def test_quantidade_em_caixa_que_estoura_depois_de_converter():
     assert "quantidade é grande demais" in motivos(compras=[compra])
 
 
+MAXIMO = 2_147_483_647
+
+
+def saldo(compras, leitura=MAXIMO, vendas=(), fim="2025-01-05"):
+    """Leitura só em 01/01: os dias seguintes, até `fim`, saem da conta."""
+    _, erros, _ = carga_dados.processar(conteudos_validos(
+        estoque=[("A", "2025-01-01", leitura)], compras=compras,
+        vendas=[("B", fim, 0, "0"), *vendas]))
+    return [(e.arquivo, e.linha, e.motivo) for e in erros]
+
+
+def compra(dia, quantidade, unidade="un", po="P1"):
+    return (po, "F1", "A", "2025-01-01", dia, quantidade, unidade)
+
+
+GRANDE_DEMAIS = [("compras.csv", None, "saldo de estoque calculado grande demais")]
+
+
 def test_saldo_calculado_que_nao_cabe_no_banco():
-    compras = [(f"P{i}", "F1", "A", "2025-01-01", "2025-01-02", 2_000_000_000, "un") for i in range(2)]
-    assert "saldo de estoque calculado grande demais" in motivos(compras=compras)
+    compras = [compra("2025-01-02", 2_000_000_000, po=f"P{i}") for i in range(2)]
+    assert saldo(compras, leitura=10) == GRANDE_DEMAIS
+
+
+def test_saldo_no_limite_com_recebimento_e_venda_no_mesmo_dia_e_aceito():
+    assert saldo([compra("2025-01-02", 100)], vendas=[("A", "2025-01-02", 100, "1")]) == []
+
+
+def test_saldo_que_passa_do_limite_em_um_dia_e_recusado_mesmo_que_caia_depois():
+    compras = [compra("2025-01-02", 1)]
+    assert saldo(compras, vendas=[("A", "2025-01-03", 1000, "1")]) == GRANDE_DEMAIS
+
+
+def test_recebimentos_vendidos_entre_um_e_outro_nao_se_somam():
+    compras = [compra("2025-01-02", 100, po="P1"), compra("2025-01-04", 100, po="P2")]
+    vendas = [("A", "2025-01-02", 100, "1"), ("A", "2025-01-03", 100, "1"), ("A", "2025-01-04", 100, "1")]
+    assert saldo(compras, leitura=MAXIMO - 100, vendas=vendas) == []
+
+
+def test_saldo_com_compra_em_caixa():
+    assert saldo([compra("2025-01-02", 1, "cx 12 un")], leitura=MAXIMO - 12) == []
+    assert saldo([compra("2025-01-02", 1, "cx 12 un")], leitura=MAXIMO - 11) == GRANDE_DEMAIS
+
+
+def test_recebimento_em_dia_com_leitura_nao_entra_na_conta():
+    assert saldo([compra("2025-01-01", 100)]) == []
+
+
+@pytest.mark.parametrize("valor", ["1.2345", "1.23450000", "2.5000000000", "0.0001", "9999999999.9999",
+                                   "123456789.1234", "1000000.00000000", "1e3"])
+def test_ate_quatro_casas_e_aceito(valor):
+    assert motivos(skus=[sku(custo_unitario=valor, preco_venda=valor)], estoque=[("A", "2025-01-01", 1)],
+                   vendas=[("A", "2025-01-02", 1, valor)]) == ""
+
+
+@pytest.mark.parametrize("campo, valor", [
+    ("custo_unitario", "1.23456"), ("preco_venda", "1.23456"), ("receita", "1.23456"),
+    ("receita", "0.00001"), ("preco_venda", "123456789.12345"), ("custo_unitario", "1000000.00001"),
+])
+def test_mais_de_quatro_casas_e_recusado(campo, valor):
+    if campo == "receita":
+        trocas = {"vendas": [("A", "2025-01-02", 1, "5.00"), ("A", "2025-01-01", 1, valor)]}
+        onde = ("vendas_diarias.csv", 3)
+    else:
+        trocas, onde = {"skus": [sku(**{campo: valor}),
+                                 ("B", "m", "d", "c", "ativo", "1", "2", "F1", "un", "1")]}, ("skus.csv", 2)
+    tabelas, erros, _ = carga_dados.processar(conteudos_validos(**trocas))
+    assert tabelas is None
+    assert [(e.arquivo, e.linha, e.campo, e.motivo, e.como_corrigir) for e in erros] == [
+        (*onde, campo, f"{campo} tem mais de 4 casas decimais",
+         f"Arredonde {campo} para no máximo 4 casas decimais.")]
 
 
 def test_datas_fora_do_intervalo_e_historico_longo():
@@ -100,3 +168,13 @@ def test_cabecalhos_defensivos(motor_teste):
     assert r.headers["X-Content-Type-Options"] == "nosniff"
     assert r.headers["X-Frame-Options"] == "DENY"
     assert r.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_envio_com_casas_demais_nao_grava_nada(motor_teste):
+    cliente = criar_cliente(motor_teste)
+    conteudos = conteudos_validos(skus=[sku(custo_unitario="1.23456")], estoque=[("A", "2025-01-01", 1)])
+    arquivos = {nome: (arq, conteudos[arq], "text/csv") for nome, (arq, _) in ARQUIVOS.items()}
+    r = cliente.post("/api/dados", files=arquivos)
+    assert r.status_code == 422 and r.json()["codigo"] == "arquivos_invalidos"
+    assert "custo_unitario tem mais de 4 casas decimais" in r.text
+    assert cliente.get("/api/situacao").json()["tem_dados"] is False

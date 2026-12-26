@@ -10,6 +10,7 @@ from app.calculo.constantes import (CARACTERES_DE_CONTROLE, DATA_MAXIMA, DATA_MI
                                     MAX_DINHEIRO, MAX_INTEIRO, MIN_DINHEIRO, UNIDADES_POR_CAIXA)
 from app.dados.leitor import ARQUIVOS
 from app.esquemas.erros import ErroDados
+from app.esquemas.parametros import CASAS_GUARDADAS, e_sobra_de_representacao
 
 STATUS_VALIDOS = {"ativo", "descontinuado"}
 UNIDADES_VALIDAS = {"un", "cx 12 un"}
@@ -61,8 +62,10 @@ def _data(erros, tabela, df, coluna, obrigatoria=True):
     df[coluna] = convertida
 
 
-def _numero(erros, tabela, df, coluna, inteiro=False, minimo=None, estrito=False, maximo=None, resolucao=None):
-    """`maximo` pode ser um número ou uma Series (um por linha). `resolucao`: menor valor positivo aceito."""
+def _numero(erros, tabela, df, coluna, inteiro=False, minimo=None, estrito=False, maximo=None, resolucao=None,
+            dinheiro=False):
+    """`maximo` pode ser um número ou uma Series (um por linha). `resolucao`: menor valor positivo aceito.
+    `dinheiro`: o banco guarda só `CASAS_GUARDADAS` casas, e mais do que isso é erro."""
     num = pd.to_numeric(df[coluna], errors="coerce").astype("float64")
     if maximo is None:
         maximo = MAX_INTEIRO if inteiro else MAX_DINHEIRO
@@ -90,6 +93,13 @@ def _numero(erros, tabela, df, coluna, inteiro=False, minimo=None, estrito=False
     _marcar(erros, tabela, df, acima, f"{coluna} é grande demais", coluna,
             f"Confira o valor de {coluna}: ele passa do máximo aceito.")
     invalido |= acima
+    if dinheiro:
+        # a mesma folga dos parâmetros: zeros no fim e sobra de representação passam
+        demais = ~invalido & num.where(~invalido, 0).map(
+            lambda v: not e_sobra_de_representacao(v, round(v, CASAS_GUARDADAS)))
+        _marcar(erros, tabela, df, demais, f"{coluna} tem mais de {CASAS_GUARDADAS} casas decimais", coluna,
+                f"Arredonde {coluna} para no máximo {CASAS_GUARDADAS} casas decimais.")
+        invalido |= demais
     num = num.where(~invalido, 0)
     df[coluna] = num.astype("int64") if inteiro else num.astype("float64")
 
@@ -136,15 +146,6 @@ def _conferir_conjunto(erros, t):
     if ((data_ref - primeiras).dt.days + 1).sum() > MAX_DIAS_ESTOQUE_PREENCHIDO:
         _erro_do_arquivo(erros, "estoque", "SKUs e dias demais para calcular",
                          "Envie um período menor ou menos SKUs.")
-    if "compras" in t:
-        compras = t["compras"]
-        recebidas = compras[compras["data_recebimento"].notna()]
-        fator = np.where(recebidas["unidade"] == "cx 12 un", UNIDADES_POR_CAIXA, 1)
-        recebido = (recebidas["quantidade"] * fator).groupby(recebidas["sku"]).sum()
-        teto = leituras.groupby("sku")["estoque_disponivel"].max().add(recebido, fill_value=0)
-        if (teto > MAX_INTEIRO).any():
-            _erro_do_arquivo(erros, "compras", "saldo de estoque calculado grande demais",
-                             "Confira as quantidades em compras.csv e estoque_diario.csv.")
 
 
 def validar(tabelas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], list[ErroDados]]:
@@ -165,9 +166,9 @@ def validar(tabelas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], 
         _opcoes(erros, "skus", df, "status", STATUS_VALIDOS)
         _opcoes(erros, "skus", df, "unidade_compra", UNIDADES_VALIDAS)
         _numero(erros, "skus", df, "custo_unitario", minimo=0, estrito=True,  # custo <= 0 bloqueia
-                resolucao=MIN_DINHEIRO)
+                resolucao=MIN_DINHEIRO, dinheiro=True)
         _numero(erros, "skus", df, "preco_venda", minimo=0, estrito=True,     # preço <= 0 bloqueia
-                resolucao=MIN_DINHEIRO)
+                resolucao=MIN_DINHEIRO, dinheiro=True)
         _numero(erros, "skus", df, "moq", inteiro=True, minimo=1, maximo=_maximo_de_unidades(df["unidade_compra"]))
         _duplicados(erros, "skus", df, ["sku"], "SKU duplicado no cadastro")
         if "fornecedores" in t:
@@ -189,7 +190,7 @@ def validar(tabelas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], 
         _textos(erros, "vendas", df)
         _data(erros, "vendas", df, "data")
         _numero(erros, "vendas", df, "unidades_vendidas", inteiro=True, minimo=0)
-        _numero(erros, "vendas", df, "receita", minimo=0)
+        _numero(erros, "vendas", df, "receita", minimo=0, dinheiro=True)
         sku_no_cadastro("vendas", df)
         _conflitos(erros, "vendas", df, ["sku", "data"], ["unidades_vendidas", "receita"])
 
