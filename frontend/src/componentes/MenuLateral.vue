@@ -3,7 +3,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useSituacao } from '@/composables/useSituacao'
 import { formatarData } from '@/composables/formatos'
-import { telas } from '@/rotas'
+import { origemDaFicha, telas } from '@/rotas'
 
 const rota = useRoute()
 const { situacao } = useSituacao()
@@ -21,6 +21,8 @@ function fechar() {
   botao.value?.focus()
 }
 
+// Tela fora do menu: fica marcado o item de onde ela foi aberta.
+const marcado = computed(() => (rota.name === 'ficha' ? origemDaFicha(rota.query).caminho : null))
 const liberado = computed(() => Boolean(situacao.value?.tem_dados && situacao.value.tem_parametros))
 const grupos = (['Decidir', 'Configurar'] as const).map((nome) => ({
   nome,
@@ -65,8 +67,8 @@ const grupos = (['Decidir', 'Configurar'] as const).map((nome) => ({
               <RouterLink
                 v-else
                 class="item"
-                :class="{ marcado: rota.meta.menu === tela.path }"
-                :aria-current="rota.meta.menu === tela.path ? 'true' : undefined"
+                :class="{ marcado: marcado === tela.path }"
+                :aria-current="marcado === tela.path ? 'true' : undefined"
                 :to="tela.path"
                 @click="aberto = false"
               >

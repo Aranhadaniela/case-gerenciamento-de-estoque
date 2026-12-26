@@ -39,13 +39,13 @@ async function conferirComApi(page: Page): Promise<VisaoGeral> {
     page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: titulo }) })
   const { agora } = v.compras
   if (agora.sugestoes) {
-    await expect(linha('Pedidos a fazer agora')).toContainText(reais(agora.valor))
-    await expect(linha('Pedidos a fazer agora')).toContainText(`${agora.sugestoes} pedido`)
+    await expect(linha('Compras a fazer agora')).toContainText(reais(agora.valor))
+    await expect(linha('Compras a fazer agora')).toContainText(`${agora.sugestoes} compra`)
   }
   const sem = linha('Estoque parado ainda sem decisão')
   await expect(sem).toContainText(reais(v.estoque_parado.capital_para_decidir))
-  await expect(sem).toContainText(`${v.estoque_parado.para_decidir} ite`)
-  await expect(linha('Venda perdida estimada nos últimos 90 dias')).toContainText(
+  await expect(sem).toContainText(`${v.estoque_parado.para_decidir} produto`)
+  await expect(linha('Receita perdida estimada nos últimos 90 dias')).toContainText(
     reais(v.ruptura.ultimos_90_dias.receita_perdida),
   )
   return v

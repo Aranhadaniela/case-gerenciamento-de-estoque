@@ -1,5 +1,8 @@
+<!-- As compras sugeridas para o produto, uma por linha. Em espaço estreito, cada uma vira um bloco. -->
 <script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { formatarData, formatarReais } from '@/composables/formatos'
+import { porData } from '@/composables/textosDaFicha'
 import {
   GRUPOS,
   textoDaQuantidade,
@@ -8,9 +11,30 @@ import {
 } from '@/composables/textosDeCompras'
 import type { DetalheSku } from '@/tipos/api'
 
-defineProps<{ sugestoes: DetalheSku['sugestoes_compra']; descontinuado: boolean }>()
+const PRIMEIRAS = 3
 
-const nomeDoGrupo = (id: string) => GRUPOS.find((g) => g.id === id)?.nome ?? 'Outro grupo'
+const props = defineProps<{ sugestoes: DetalheSku['sugestoes_compra']; descontinuado: boolean }>()
+
+const todas = ref(false)
+const ordenadas = computed(() => porData(props.sugestoes))
+const visiveis = computed(() =>
+  todas.value ? ordenadas.value : ordenadas.value.slice(0, PRIMEIRAS),
+)
+const corpo = useTemplateRef('corpo')
+
+/** "Fora do orçamento: depende da compra anterior" */
+function situacao({ grupo, motivo_orcamento: motivo }: DetalheSku['sugestoes_compra'][number]) {
+  const nome = GRUPOS.find((g) => g.id === grupo)?.nome ?? 'Outro grupo'
+  if (!motivo) return nome
+  const texto = textoDoMotivo(motivo)
+  return `${nome}: ${texto.charAt(0).toLowerCase()}${texto.slice(1)}`
+}
+
+async function mostrarTodas() {
+  todas.value = true
+  await nextTick()
+  corpo.value?.querySelectorAll<HTMLElement>('tr')[PRIMEIRAS]?.focus()
+}
 </script>
 
 <template>
@@ -20,51 +44,57 @@ const nomeDoGrupo = (id: string) => GRUPOS.find((g) => g.id === id)?.nome ?? 'Ou
       Nenhuma sugestão de compra para este produto.
       <template v-if="descontinuado">Produto descontinuado não recebe sugestão.</template>
     </p>
-    <ul v-else aria-label="Sugestões de compra">
-      <li v-for="(s, i) in sugestoes" :key="`${s.data_limite}|${i}`" class="cartao">
-        <dl class="dados">
-          <div>
-            <dt>Pedir até</dt>
-            <dd>{{ formatarData(s.data_limite) }}</dd>
-          </div>
-          <div>
-            <dt>Chegada prevista</dt>
-            <dd>{{ formatarData(s.chegada_prevista) }}</dd>
-          </div>
-          <div>
-            <dt>Quantidade</dt>
-            <dd>{{ textoDaQuantidade(s.quantidade_unidades, s.caixas) }}</dd>
-          </div>
-          <div>
-            <dt>Valor</dt>
-            <dd>{{ formatarReais(s.valor) }}</dd>
-          </div>
-          <div>
-            <dt>Grupo</dt>
-            <dd>{{ nomeDoGrupo(s.grupo) }}</dd>
-          </div>
-        </dl>
-        <p v-if="s.motivo_orcamento" class="alerta">
-          Ficou fora: {{ textoDoMotivo(s.motivo_orcamento) }}
-        </p>
-        <p v-for="alerta in s.alertas" :key="alerta" class="alerta">
-          {{ textoDoAlerta(alerta, s.data_estoque_acaba) }}
-        </p>
-      </li>
-    </ul>
+    <div v-else class="lista-tabela">
+      <!-- Os papéis são repetidos porque o CSS em blocos tira o sentido de tabela em alguns leitores. -->
+      <table role="table" aria-label="Sugestões de compra">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Pedir até</th>
+            <th role="columnheader" scope="col">Chegada prevista</th>
+            <th role="columnheader" scope="col" class="numero">Quantidade</th>
+            <th role="columnheader" scope="col" class="numero">Valor</th>
+            <th role="columnheader" scope="col">Situação</th>
+          </tr>
+        </thead>
+        <tbody ref="corpo" role="rowgroup">
+          <tr v-for="(s, i) in visiveis" :key="`${s.data_limite}|${i}`" role="row" tabindex="-1">
+            <td role="cell" data-rotulo="Pedir até">{{ formatarData(s.data_limite) }}</td>
+            <td role="cell" data-rotulo="Chegada prevista">
+              {{ formatarData(s.chegada_prevista) }}
+            </td>
+            <td role="cell" data-rotulo="Quantidade" class="numero">
+              {{ textoDaQuantidade(s.quantidade_unidades, s.caixas) }}
+            </td>
+            <td role="cell" data-rotulo="Valor" class="numero">{{ formatarReais(s.valor) }}</td>
+            <td role="cell" class="situacao">
+              {{ situacao(s) }}
+              <span v-if="s.ja_aprovada" class="ja-aprovada">Já aprovada</span>
+              <!-- Um alerta com o mesmo código do motivo diria a mesma frase duas vezes. -->
+              <span
+                v-for="alerta in s.alertas.filter((a) => a !== s.motivo_orcamento)"
+                :key="alerta"
+                class="alerta"
+              >
+                {{ textoDoAlerta(alerta, s.data_estoque_acaba) }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <button
+        v-if="!todas && sugestoes.length > PRIMEIRAS"
+        type="button"
+        class="secundario mais"
+        @click="mostrarTodas"
+      >
+        Mostrar todas ({{ sugestoes.length }})
+      </button>
+    </div>
   </section>
 </template>
 
 <style scoped>
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.alerta {
-  margin: 0.5rem 0 0;
-  font-size: 0.875rem;
-  color: var(--cor-aviso-texto);
+.situacao .alerta {
+  display: block;
 }
 </style>

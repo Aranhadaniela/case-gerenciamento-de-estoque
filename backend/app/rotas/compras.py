@@ -16,7 +16,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 def compras_sugeridas(fornecedor: str | None = None, categoria: str | None = None, classe: Classe | None = None,
                       grupo: Grupo | None = None, sessao: Session = Depends(obter_sessao),
                       visitante: Visitante = Depends(obter_visitante)):
-    """Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que foi aprovado.
+    """Plano de compras de 90 dias. Os filtros valem DEPOIS do orçamento: não mudam o que cabe no orçamento.
     `totais` é o geral; `totais_filtro` só das linhas mostradas."""
     return listagens.compras(sessao, visitante.escopo, fornecedor=fornecedor, categoria=categoria, classe=classe, grupo=grupo)
 

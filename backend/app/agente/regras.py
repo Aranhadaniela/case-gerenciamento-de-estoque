@@ -29,6 +29,19 @@ def texto_sem_numeros(texto, campo: str, codigos) -> str:
     return texto.strip()
 
 
+# Quando o estoque acaba é fato do código. Conferência por palavras: barra as formas comuns, não todas.
+_FALA_DE_ESTOQUE_ACABANDO = re.compile(
+    r"estoque[^.;]{0,40}\b(acab|esgot|zer)|\b(acab|esgot|zer)\w*[^.;]{0,20}estoque|"
+    r"\b(antes|depois) d[ae] (\w+ )?chegada|\bchega\w* (antes|depois)\b", re.IGNORECASE)
+
+
+def texto_sem_datas_de_estoque(texto: str, campo: str) -> str:
+    if _FALA_DE_ESTOQUE_ACABANDO.search(texto):
+        raise ErroDeRegra(f"O texto em '{campo}' afirma quando o estoque acaba ou quando a compra chega. Explique "
+                          "só a sua decisão (juntar, antecipar, segurar); esses fatos o app já mostra.")
+    return texto
+
+
 def conferir_rascunho(fornecedor: str, ids: list, pedido: str, itens: dict, fornecedores: set,
                       em_rascunho: set, seguradas: set, ja_aprovadas: set) -> None:
     """`itens` é o dicionário do Contexto. Não muda nada: ou passa inteiro, ou levanta ErroDeRegra."""

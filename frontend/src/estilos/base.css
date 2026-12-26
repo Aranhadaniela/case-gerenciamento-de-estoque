@@ -135,3 +135,119 @@ ul.aviso {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* Tabela de produtos: em espaço estreito, cada linha vira um bloco. */
+/* Marca da compra que já está em um pedido aprovado. Vem depois do texto, em linha própria. */
+.lista-tabela .ja-aprovada,
+.ja-aprovada {
+  display: block;
+  width: fit-content;
+  margin-top: 0.2rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.lista-tabela {
+  container-type: inline-size;
+}
+
+.lista-tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cor-cartao);
+  font-size: 0.875rem;
+}
+
+.lista-tabela th,
+.lista-tabela td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--cor-borda);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lista-tabela .numero {
+  text-align: right;
+}
+
+.lista-tabela .produto {
+  overflow-wrap: anywhere;
+}
+
+.lista-tabela .produto span,
+.lista-tabela .produto a {
+  display: block;
+}
+
+.lista-tabela .descricao {
+  font-weight: 600;
+}
+
+.lista-tabela .alerta {
+  margin-top: 0.2rem;
+  color: var(--cor-aviso-texto);
+}
+
+.lista-tabela .mais {
+  margin-top: 1rem;
+}
+
+@container (max-width: 40rem) {
+  /* Some da vista, mas continua para o leitor de tela. */
+  .lista-tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lista-tabela table,
+  .lista-tabela tbody,
+  .lista-tabela tr,
+  .lista-tabela td {
+    display: block;
+  }
+
+  .lista-tabela table {
+    background: none;
+  }
+
+  .lista-tabela tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--cor-borda);
+    border-radius: 12px;
+    background: var(--cor-cartao);
+  }
+
+  .lista-tabela td {
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .lista-tabela td[data-rotulo] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
+
+  .lista-tabela td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    font-weight: 500;
+  }
+}
+
+/* Marca o que foi escrito pela IA. */
+.ia {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--cor-suave);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

@@ -2,7 +2,7 @@
 const PARADO: Record<string, string> = {
   descontinuado_com_estoque: 'Foi descontinuado e ainda tem estoque.',
   sem_venda_90_dias: 'Não vende há 90 dias ou mais.',
-  cobertura_acima_do_limite: 'O estoque dura mais que o limite de cobertura.',
+  cobertura_acima_do_limite: 'Cobertura alta: o estoque dura mais que o limite.',
 }
 export const textoDoParado = (motivo: string | null) =>
   PARADO[motivo ?? ''] ?? 'Motivo que esta tela ainda não conhece.'
@@ -14,3 +14,7 @@ const DECISAO: Record<string, string> = {
 }
 export const textoDaDecisao = (decisao: string | null) =>
   DECISAO[decisao ?? ''] ?? 'situação que esta tela ainda não conhece'
+
+/** As sugestões do produto, da data limite mais próxima para a mais distante. */
+export const porData = <T extends { data_limite: string }>(sugestoes: T[]): T[] =>
+  [...sugestoes].sort((a, b) => (a.data_limite < b.data_limite ? -1 : a.data_limite > b.data_limite ? 1 : 0))

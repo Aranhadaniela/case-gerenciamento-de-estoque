@@ -24,6 +24,7 @@ class CapitalEmEstoque(Esquema):
     total: float
     partes: list[ParteCapital]  # sem sobreposição: a soma é igual ao total
     itens_novos: ItensNovos  # informação à parte: já está contado nas partes
+    skus_sem_leitura: int  # sem leitura de estoque na data de referência: fora das partes e do total
 
 
 class CapitalPorGrupo(Esquema):
@@ -68,11 +69,13 @@ class RupturaResumo(Esquema):
 
 
 class ComprasAgora(Esquema):
+    """Só o que ainda falta aprovar. `ja_aprovadas`: compras do mesmo grupo que já estão em pedido aprovado."""
     sugestoes: int
     unidades: int
     valor: float
     data_limite: date | None
     chegam_depois_da_falta: int
+    ja_aprovadas: int
 
 
 class ComprasResumo(Esquema):

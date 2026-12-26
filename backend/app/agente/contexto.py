@@ -5,9 +5,11 @@ códigos de SKU e de fornecedor, classe, datas, números e códigos fixos do pr�
 descrição, categoria, nome de fornecedor, nome de campanha, número do pedido de compra (po_id) e
 observações digitadas nunca entram."""
 import math
+from collections import Counter
 
 import pandas as pd
 
+from app.agente.riscos import riscos_da_compra
 from app.calculo.antecipacao import antecipar_compra
 from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
 from app.calculo.simulador import custo_anual_de_manter
@@ -15,7 +17,7 @@ from app.esquemas.parametros import Parametros
 from app.servicos import compras as servico_compras
 from app.servicos import estoque_parado as servico_parado
 from app.servicos import simulador as servico_simulador
-from app.servicos.listagens import cadastro_com_classe, sugestoes_enriquecidas
+from app.servicos.listagens import CODIGO_MOTIVO_ORCAMENTO, cadastro_com_classe, sugestoes_enriquecidas
 
 PROXIMAS_NO_RESUMO = 30
 
@@ -47,9 +49,21 @@ class Contexto:
         compras = tabelas["compras"]
         self.abertos = compras[compras["data_recebimento"].isna()]
         self.fornecedores = set(tabelas["fornecedores"]["fornecedor"])
+        self.fornecedores_com_atraso = {p["fornecedor"] for _, p in self.abertos.iterrows()
+                                        if self.atrasado(p)}
         self.itens = self._itens()
         self.ja_aprovadas = set(ja_aprovadas) & set(self.itens)
         self._simulacao = None
+
+    def chegada_do_aberto(self, pedido) -> pd.Timestamp | None:
+        """Quando um pedido já feito deveria chegar (data do pedido mais o prazo médio)."""
+        sku = pedido["sku"]
+        prazo = num(self.por_sku.loc[sku]["lead_time"]) if sku in self.por_sku.index else None
+        return None if prazo is None else pedido["data_pedido"] + pd.Timedelta(days=math.ceil(prazo))
+
+    def atrasado(self, pedido) -> bool:
+        chegada = self.chegada_do_aberto(pedido)
+        return chegada is not None and chegada <= self.data_ref
 
     def _itens(self) -> dict[str, dict]:
         """Uma sugestão por id estável: SKU#ordem."""
@@ -74,7 +88,12 @@ class Contexto:
                 "valor": float(r["valor"]), "margem_protegida": float(r["margem_protegida"]),
                 "data_estoque_acaba": None if pd.isna(r["data_estoque_acaba"]) else r["data_estoque_acaba"],
                 "chega_depois_da_falta": bool(r["chega_depois_da_falta"]), "alertas": list(r["alertas"]),
+                "motivo_orcamento": CODIGO_MOTIVO_ORCAMENTO.get(r["motivo_orcamento"]),  # só a contagem vai ao modelo
                 "antecipacao": antecipacao}
+            sku = self.por_sku.loc[r["sku"]]
+            itens[ident]["riscos"] = [] if antecipacao is None else riscos_da_compra(
+                itens[ident], num(sku["lead_time"]), num(sku["desvio_lead_time"]),
+                r["fornecedor"] in self.fornecedores_com_atraso)
         return itens
 
     @property
@@ -114,6 +133,9 @@ class Contexto:
             "margem_protegida": num(x["margem_protegida"]), "data_estoque_acaba": dia(x["data_estoque_acaba"]),
             "chega_depois_da_falta": x["chega_depois_da_falta"], "alertas": x["alertas"],
             "pode_entrar_no_pedido": a is not None}
+        if a is not None:
+            saida["riscos"] = x["riscos"]
+            saida["pode_antecipar_entrega"] = a["chega_depois_da_falta"]
         if ident in self.ja_aprovadas:
             saida["ja_aprovada"] = True
         if a is not None and a["dias_antecipados"]:
@@ -129,6 +151,11 @@ class Contexto:
             bruto = servico_simulador.simular_de_tabelas(self.tabelas, self.parametros)
             self._simulacao = servico_simulador.para_api(bruto, self.parametros)
         return self._simulacao
+
+    def fora_por_motivo(self) -> dict[str, int]:
+        motivos = Counter(x["motivo_orcamento"] for i, x in self.itens.items()
+                          if x["grupo"] == GRUPO_FORA and i not in self.ja_aprovadas)
+        return {m: motivos[m] for m in CODIGO_MOTIVO_ORCAMENTO.values()}
 
     def resumo(self) -> dict:
         """A primeira mensagem: a situação, as compras "agora" e as próximas mais urgentes dos
@@ -163,11 +190,17 @@ class Contexto:
             "orcamento_90_dias": {
                 "total": num(totais["orcamento"]), "dentro": num(totais["dentro_do_orcamento"]),
                 "saldo": num(totais["saldo"]), "fora": num(totais["fora_do_orcamento"]),
-                "margem_em_risco": num(totais["margem_em_risco"])},
+                "margem_em_risco": num(totais["margem_em_risco"]),
+                "compras_fora_por_motivo": self.fora_por_motivo()},
             "sugestoes_por_fornecedor": por_fornecedor,
             "compras_agora": [self.item_para_modelo(i) for i in agora],
             "proximas_mais_urgentes": [self.item_para_modelo(i) for i in proximas[:PROXIMAS_NO_RESUMO]],
             "proximas_omitidas": max(len(proximas) - PROXIMAS_NO_RESUMO, 0),
+            # A lista acima é só de quem tem compra agora (antecipar serve para juntar pedidos).
+            "proximas_mais_urgentes_sao_de": sorted(dos_mesmos),
+            "proximas_de_fornecedores_sem_compra_agora": {
+                f: n["proximas_que_podem_entrar"] for f, n in sorted(por_fornecedor.items())
+                if f not in dos_mesmos and n["proximas_que_podem_entrar"]},
             "ja_aprovadas": sorted(self.ja_aprovadas),
             "estoque_parado": {"skus": int(len(parados)), "capital": num(parados["capital"].sum()),
                                "excedente": num(parados["excedente_valor"].sum())},

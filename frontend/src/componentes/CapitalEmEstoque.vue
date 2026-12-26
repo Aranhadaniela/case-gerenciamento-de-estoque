@@ -45,6 +45,7 @@ const partes = computed(() =>
 // Sem todos os valores, uma barra enganaria.
 const comBarra = computed(() => temEstoque.value && partes.value.every((p) => p.valor !== null))
 const novos = computed(() => props.capital.itens_novos)
+const semLeitura = computed(() => props.capital.skus_sem_leitura)
 </script>
 
 <template>
@@ -69,6 +70,14 @@ const novos = computed(() => props.capital.itens_novos)
       </p>
     </template>
 
+    <p v-if="semLeitura > 0">
+      {{
+        semLeitura === 1
+          ? '1 produto está sem leitura de estoque na data mais recente e ficou fora desta conta.'
+          : `${formatarNumero(semLeitura)} produtos estão sem leitura de estoque na data mais recente e ficaram fora desta conta.`
+      }}
+    </p>
+
     <template v-if="temEstoque">
       <!-- A legenda diz o mesmo em texto: a barra é só para os olhos. -->
       <div v-if="comBarra" class="barra" aria-hidden="true">
@@ -92,7 +101,7 @@ const novos = computed(() => props.capital.itens_novos)
       </ul>
 
       <p v-if="novos.skus > 0" class="novos">
-        {{ novos.skus === 1 ? '1 item novo' : `${formatarNumero(novos.skus)} itens novos` }}, já
+        {{ novos.skus === 1 ? '1 produto novo' : `${formatarNumero(novos.skus)} produtos novos` }}, já
         {{ novos.skus === 1 ? 'contado' : 'contados' }} nas partes acima:
         {{ formatarReais(novos.capital) }}.
       </p>

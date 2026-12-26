@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { nextTick, onMounted, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import AvisoErro from '@/componentes/AvisoErro.vue'
 import CampoFormulario from '@/componentes/CampoFormulario.vue'
+import DialogoSair from '@/componentes/DialogoSair.vue'
 import {
   chaveCampanha,
   ERRO_DA_LISTA,
@@ -75,17 +76,6 @@ const ajudaDe = (campo: Campo) => (REGRAS[campo] as { ajuda?: string }).ajuda
 const pagina = useTemplateRef('pagina')
 const resultado = useTemplateRef('resultado')
 const falha = useTemplateRef('falha')
-const continuar = useTemplateRef('continuar')
-
-// A confirmação recebe o foco; ao desistir de sair, ele volta para onde estava.
-let focoAnterior: HTMLElement | null = null
-watch(perguntando, async (agora) => {
-  if (agora) focoAnterior = document.activeElement as HTMLElement | null
-  await nextTick()
-  if (agora) continuar.value?.focus()
-  else if (focoAnterior?.isConnected) focoAnterior.focus()
-})
-
 async function aoSalvar() {
   const desfecho = await salvar()
   await nextTick()
@@ -114,21 +104,7 @@ async function aoRemover(id: number) {
     <h1>Parâmetros</h1>
     <p>As regras que o app usa para calcular.</p>
 
-    <section
-      v-if="perguntando"
-      class="cartao saida"
-      role="alertdialog"
-      aria-labelledby="titulo-saida"
-      aria-describedby="texto-saida"
-      @keydown.esc="decidir(false)"
-    >
-      <h2 id="titulo-saida">Sair sem salvar?</h2>
-      <p id="texto-saida">As mudanças nesta tela serão perdidas.</p>
-      <div class="botoes">
-        <button ref="continuar" type="button" @click="decidir(false)">Continuar na tela</button>
-        <button type="button" class="secundario" @click="decidir(true)">Sair sem salvar</button>
-      </div>
-    </section>
+    <DialogoSair v-if="perguntando" @decidir="decidir" />
 
     <template v-if="!formulario">
       <AvisoErro
@@ -275,10 +251,6 @@ legend {
   padding: 0.75rem;
   border: 1px solid var(--cor-borda);
   border-radius: 8px;
-}
-
-.saida {
-  border: 2px solid var(--cor-texto);
 }
 
 .pendente {

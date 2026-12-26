@@ -14,11 +14,13 @@ from app.servicos import compras as servico_compras
 from app.servicos.entradas import Escopo, carregar_entradas
 
 PREMISSAS = [
-    "Demanda e atrasos seguem a distribuição normal.",
-    "O resultado anual usa a demanda sem campanhas.",
-    "O capital mostrado é só o do estoque de segurança, não o estoque total.",
-    "A margem perdida é uma estimativa para comparar cenários, não uma previsão.",
-    "Cada período de revisão conta como um ciclo exposto ao risco do lead time.",
+    "As vendas por dia e os atrasos de entrega variam em torno da média. Valores muito acima ou muito abaixo "
+    "dela são raros.",
+    "Os valores por ano não levam em conta as campanhas.",
+    "O capital mostrado é só o do estoque de segurança, a reserva para atrasos e vendas acima do normal. Não é "
+    "o estoque todo.",
+    "A margem perdida é uma estimativa para comparar os níveis, não uma previsão.",
+    "O risco de faltar produto é contado uma vez a cada revisão das compras.",
 ]
 AVISO_MEDIDAS = ("'Dentro do orçamento' cobre só os 90 dias de compras; a margem e o custo anuais são uma "
                  "estimativa por ano. Medem coisas diferentes: não some uma com a outra.")
@@ -85,9 +87,7 @@ def simular(sessao: Session, escopo: Escopo, nivel_extra: float | None = None) -
 CODIGOS_PREMISSAS = ["distribuicao_normal", "resultado_anual_sem_campanhas", "capital_so_estoque_de_seguranca",
                      "margem_perdida_e_estimativa", "ciclo_por_periodo_de_revisao"]
 ID_EM_USO = "por_classe"
-OBSERVACAO = ("Estimativa para comparar cenários, não uma previsão. 'Dentro do orçamento' (90 dias de compras) e a "
-              "margem perdida anual medem coisas diferentes: não some uma com a outra. A margem perdida em 90 dias "
-              "é o valor anual x 90 / 365.")
+OBSERVACAO = "Os custos e as margens por ano servem para comparar os níveis entre si."
 
 
 def _metricas(m: dict, em_uso: dict) -> dict:

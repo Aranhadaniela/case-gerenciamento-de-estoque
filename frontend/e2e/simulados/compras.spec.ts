@@ -638,3 +638,44 @@ test.describe('tela de 360px', () => {
     expect(await sobraLateral(page)).toBeLessThanOrEqual(0)
   })
 })
+
+test('"Já aprovada" nas três abas, e a linha continua na lista', async ({ page }) => {
+  await simularCompras(
+    page,
+    compras([
+      sugestao({ ja_aprovada: true }),
+      sugestao({ sku: 'SKU-002' }),
+      sugestao({ grupo: 'proximas', ja_aprovada: true }),
+      sugestao({
+        grupo: 'fora_do_orcamento',
+        motivo_orcamento: 'nao_cabe_no_saldo',
+        ja_aprovada: true,
+      }),
+    ]),
+  )
+  await page.goto('/compras')
+  await expect(painel(page).locator('tbody tr')).toHaveCount(2)
+  await expect(painel(page).getByText('Já aprovada', { exact: true })).toHaveCount(1)
+  await aba(page, 'Próximas').click()
+  await expect(painel(page).getByText('Já aprovada', { exact: true })).toHaveCount(1)
+  await aba(page, 'Fora do orçamento').click()
+  await expect(painel(page).getByText('Já aprovada', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText('antes de os dados')
+})
+
+for (const [n, texto] of [
+  [1, 'Há 1 pedido aprovado antes de os dados ou os parâmetros mudarem.'],
+  [3, 'Há 3 pedidos aprovados antes de os dados ou os parâmetros mudarem.'],
+] as const) {
+  test(`aviso de aprovados antes da mudança: ${n}`, async ({ page }) => {
+    await simularCompras(
+      page,
+      compras([sugestao()], (c) => (c.pedidos_aprovados_antes_da_mudanca = n)),
+    )
+    await page.goto('/compras')
+    await expect(page.locator('p.aviso')).toContainText(texto)
+    await expect(
+      page.locator('p.aviso').getByRole('link', { name: 'Ver em Preparar pedidos' }),
+    ).toHaveAttribute('href', '/preparar-pedidos')
+  })
+}

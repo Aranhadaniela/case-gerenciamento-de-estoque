@@ -7,6 +7,7 @@ import {
   formatarReais,
   SEM_CALCULO,
 } from '@/composables/formatos'
+import { porData } from '@/composables/textosDaFicha'
 import type { DetalheSku } from '@/tipos/api'
 
 const props = defineProps<{ detalhe: DetalheSku }>()
@@ -16,6 +17,12 @@ const num = (v: number | null | undefined) => formatarDecimal(v ?? null)
 const porcento = (v: number | null | undefined) =>
   (v ?? null) === null ? SEM_CALCULO : `${formatarDecimal(v! * 100)}%`
 const periodo = (inicio: string, fim: string) => `${formatarData(inicio)} a ${formatarData(fim)}`
+
+const sugestoes = computed(() => porData(props.detalhe.sugestoes_compra))
+function tituloDaConta(s: DetalheSku['sugestoes_compra'][number]) {
+  const unidades = s.conta.quantidade_depois_do_arredondamento
+  return `Para pedir até ${formatarData(s.data_limite)}: ${num(unidades)} ${unidades === 1 ? 'unidade' : 'unidades'}`
+}
 
 const abc = computed(() => props.detalhe.calculo.abc)
 const demanda = computed(() => props.detalhe.calculo.demanda)
@@ -141,11 +148,14 @@ const fraseDaClasse = computed(
       <li v-if="detalhe.sugestoes_compra.length">
         <h3>Quantidade sugerida</h3>
         <p class="termo">Lote: o menor tanto que se compra de uma vez. As compras são múltiplos dele.</p>
-        <template v-for="(s, i) in detalhe.sugestoes_compra" :key="i">
-          <p>
-            Para pedir até {{ formatarData(s.data_limite) }}:
-            {{ num(s.conta.quantidade_depois_do_arredondamento) }} unidades.
-          </p>
+        <!-- A primeira conta fica à mostra; as outras, recolhidas sob o mesmo título. -->
+        <component
+          :is="i === 0 ? 'div' : 'details'"
+          v-for="(s, i) in sugestoes"
+          :key="`${s.data_limite}|${i}`"
+          class="uma-conta"
+        >
+          <component :is="i === 0 ? 'p' : 'summary'">{{ tituloDaConta(s) }}</component>
           <dl class="dados">
             <div><dt>Estoque mais pedidos a caminho, no dia</dt><dd>{{ num(s.conta.posicao) }}</dd></div>
             <div><dt>Ponto de pedido do dia</dt><dd>{{ num(s.conta.ponto_pedido_do_dia) }}</dd></div>
@@ -158,7 +168,7 @@ const fraseDaClasse = computed(
             <div><dt>Lote, em unidades</dt><dd>{{ num(s.conta.lote) }}</dd></div>
             <div><dt>Pedido mínimo</dt><dd>{{ num(s.conta.pedido_minimo) }} ({{ s.conta.unidade_compra }})</dd></div>
           </dl>
-        </template>
+        </component>
       </li>
     </ol>
   </details>
@@ -168,6 +178,10 @@ const fraseDaClasse = computed(
 summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+.uma-conta {
+  margin-top: 0.75rem;
 }
 
 ol {
