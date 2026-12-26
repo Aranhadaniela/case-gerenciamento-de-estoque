@@ -35,7 +35,7 @@ ROTULO_MOTIVO_ORCAMENTO = {"margem_negativa_ou_zero": "Margem negativa ou zero",
                            "depende_da_compra_anterior": "Depende da compra anterior do SKU, que ficou fora"}
 ROTULO_MOTIVO_PARADO = {"descontinuado_com_estoque": "Descontinuado com estoque",
                         "sem_venda_90_dias": "Sem venda há 90 dias ou mais",
-                        "cobertura_acima_do_limite": "Cobertura alta"}
+                        "cobertura_acima_do_limite": "Estoque para muitos dias"}
 ROTULO_ACAO = {"liquidar": "Liquidar", "pausar_compras_e_avaliar_promocao": "Pausar compras e avaliar promoção"}
 ROTULO_DECISAO = {"pendente": "Pendente", "em_analise": "Em análise", "decidido": "Decidido"}
 ROTULO_NAO_AVALIADO = {"sem_demanda_conhecida": "Sem demanda conhecida", "demanda_zero": "Demanda zero"}
@@ -149,7 +149,7 @@ def construir(compras: dict, parado: dict) -> bytes:
                  i["excedente_unidades"], i["excedente_valor"], i["custo_anual_manter"], ROTULO_ACAO[i["acao_sugerida"]],
                  i["custo_unitario"], i["preco_minimo"], _sim_nao(i["abaixo_do_custo"]), ROTULO_DECISAO[i["decisao"]],
                  i["observacao_decisao"]] for i in parado["itens"]]
-    linhas_p += [["não avaliado", i["sku"], i["descricao"], i["categoria"], i["fornecedor"], i["classe"],
+    linhas_p += [["sem dados para avaliar", i["sku"], i["descricao"], i["categoria"], i["fornecedor"], i["classe"],
                   ROTULO_NAO_AVALIADO[i["motivo"]], None, i["estoque_atual"], i["capital"], None, None, None, None,
                   None, None, None, None, None] for i in parado["nao_avaliados"]]
     _tabela(parados, colunas_p, linhas_p)
@@ -161,7 +161,8 @@ def construir(compras: dict, parado: dict) -> bytes:
               "O grupo 'agora' reúne os itens dentro do orçamento cuja data limite do pedido é o primeiro dia do "
               "horizonte; 'próximas' tem data limite posterior; 'fora do orçamento' não coube, qualquer que seja a data.",
               "Estoque parado: um só motivo por SKU (descontinuado com estoque, sem venda há 90 dias ou mais, "
-              "cobertura alta). Itens 'não avaliados' têm estoque, mas a demanda é desconhecida ou zero."]
+              "estoque para muitos dias). Itens 'sem dados para avaliar' têm estoque, mas a demanda é desconhecida "
+              "ou zero."]
     textos += [f"Fator da campanha {f['nome']}: {f['fator']:.3f} ({f['skus_na_conta']} SKUs na conta)"
                + (" - sem histórico: fator 1" if f["sem_historico"] else "") for f in compras["fatores_campanha"]]
     _tabela(premissas, [("premissa", None)], [[x] for x in textos])
