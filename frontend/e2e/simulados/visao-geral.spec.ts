@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await simularSituacao(page, pronta)
 })
 
-const capital = (page: Page) => page.getByRole('region', { name: 'Capital parado' })
+const capital = (page: Page) => page.getByRole('region', { name: 'Capital em produtos parados' })
 const partes = (page: Page) =>
   page.getByRole('list', { name: 'Partes do estoque' }).getByRole('listitem')
 const linha = (page: Page, titulo: string) =>
@@ -72,6 +72,30 @@ test('destaque, legenda com todas as partes e as três ações', async ({ page }
       destino,
     )
   }
+})
+
+const VALOR_TOTAL = 'É o valor total desses produtos, a preço de custo.'
+const GARANTIA = 'Não é dinheiro garantido: depende do preço de venda.'
+
+test('com excedente: explica o valor logo abaixo dele, sem abrir o "?"', async ({ page }) => {
+  await simularVisao(page, outraVisao((v) => (v.estoque_parado.excedente_valor = 41234.5)))
+  await page.goto('/')
+  await expect(capital(page)).toContainText(VALOR_TOTAL)
+  await expect(capital(page)).toContainText(
+    /Desse total, R\$\s41\.234,50 são excedente: tudo dos produtos descontinuados ou sem venda recente e, nos demais, só o que passa do limite de dias de estoque\./,
+  )
+  await expect(capital(page)).toContainText(GARANTIA)
+})
+
+test('excedente vazio: sem a frase do excedente', async ({ page }) => {
+  await simularVisao(
+    page,
+    outraVisao((v) => (v.estoque_parado.excedente_valor = null as never)),
+  )
+  await page.goto('/')
+  await expect(capital(page)).toContainText(VALOR_TOTAL)
+  await expect(capital(page)).toContainText(GARANTIA)
+  await expect(capital(page)).not.toContainText(/Desse total|excedente/)
 })
 
 test('destaque abreviado em milhões', async ({ page }) => {
@@ -183,6 +207,9 @@ test('nada parado, nenhuma compra e nenhuma falta: diz isso e tira os botões', 
   )
   await page.goto('/')
   await expect(capital(page)).toContainText('Nada parado nos R$ 167,2 mil em estoque.')
+  await expect(capital(page)).not.toContainText(VALOR_TOTAL)
+  await expect(capital(page)).not.toContainText(GARANTIA)
+  await expect(capital(page)).not.toContainText('Desse total')
   await expect(linha(page, PEDIDOS)).toContainText('Nenhuma compra para fazer agora.')
   await expect(linha(page, PARADOS)).toContainText('Nenhum produto parado.')
   await expect(faltas(page)).toContainText('em 90 dias: nenhuma estimada.')
@@ -250,6 +277,7 @@ test('null nunca vira zero', async ({ page }) => {
   await page.goto('/')
   await expect(capital(page)).toContainText('Capital parado: não foi possível calcular')
   await expect(capital(page)).toContainText('Total em estoque: não foi possível calcular')
+  await expect(capital(page)).not.toContainText(/Desse total|preço de custo|garantido/)
   for (const nome of [PEDIDOS, PARADOS]) {
     await expect(linha(page, nome)).toContainText('não foi possível calcular')
   }

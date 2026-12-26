@@ -16,7 +16,7 @@ const naApi = async (page: Page): Promise<VisaoGeral> =>
 async function salvarEVoltar(page: Page) {
   await salvar(page).click()
   await page.getByRole('link', { name: 'Ver a visão geral' }).click()
-  await expect(page.getByRole('region', { name: 'Capital parado' })).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Capital em produtos parados' })).toBeVisible({
     timeout: 30_000,
   })
 }
@@ -26,6 +26,9 @@ async function conferirComApi(page: Page): Promise<VisaoGeral> {
   const main = page.getByRole('main')
   await expect(main).toContainText(
     `Valores exatos: ${reais(v.estoque_parado.capital_parado)} parados de ${reais(v.capital_em_estoque.total)} em estoque.`,
+  )
+  await expect(main).toContainText(
+    `Desse total, ${reais(v.estoque_parado.excedente_valor)} são excedente`,
   )
   const legenda = page.getByRole('list', { name: 'Partes do estoque' })
   // "Sem dados para avaliar" sem item e sem valor não aparece.

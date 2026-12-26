@@ -52,6 +52,8 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](seguranc
 | `GET /api/situacao` | O que este visitante vê: dados, parâmetros, data de referência, última carga, o `espaco` (`expira_em`, `expirado`) e o `agente` (`configurado`, `liberado`). Sempre responde. |
 | `DELETE /api/espaco` | Apaga tudo o que é deste visitante e o cookie. Responde `204`, mesmo sem espaço. |
 | `POST /api/dados` | Recebe os 5 CSVs (campos `skus`, `vendas`, `estoque`, `compras`, `fornecedores`) e passa a usá-los **neste espaço**. Com qualquer erro, `422` com a situação dos 5 arquivos (`ok`, `com_erro`, `nao_conferido`) e nada é gravado. |
+| `POST /api/dados/exemplo` | Carrega os dados fictícios neste espaço (a demonstração) e grava os parâmetros de exemplo, se ainda não houver parâmetros. Só vale para quem não tem dados: senão, `409 dados_ja_carregados`. |
+| `GET /api/dados/exemplo` | Baixa o zip com os 5 CSVs fictícios e o `LEIA-ME.txt`. |
 | `GET /api/parametros` | Parâmetros atuais. Sem nada gravado: `definidos: false`. |
 | `PUT /api/parametros` | Grava os parâmetros e as campanhas (percentuais como fração: 0,12 = 12%). |
 | `GET /api/visao-geral` | Capital em estoque dividido sem sobreposição (`skus_sem_leitura` conta os produtos sem leitura de estoque, fora da conta), estoque parado, rupturas, compras do grupo "agora" ainda não aprovadas (`ja_aprovadas` conta as demais) e SKUs no ponto de pedido. |
@@ -71,7 +73,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](seguranc
 Códigos de erro mais comuns: `403 origem_nao_permitida`, `404 sku_nao_encontrado`,
 `409 dados_nao_carregados`, `parametros_ausentes` ou `parametros_fora_dos_limites` (valor antigo que
 impede o cálculo: corrija em Parâmetros), `413 arquivo_grande_demais`, `422 entrada_invalida` (e `arquivos_invalidos`
-no envio de dados), `409 envio_em_andamento` ou `espaco_apagado`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
+no envio de dados), `409 envio_em_andamento`, `espaco_apagado` ou `dados_ja_carregados`, `429 limite_rodadas_espaco` ou `limite_rodadas_total`, `503 limite_de_espacos`,
 `500 erro_interno`. Toda resposta de `/api` sai com `Cache-Control: no-store`. A lista completa de campos de cada resposta está em `/docs`.
 
 ## Regras de cálculo (resumo)

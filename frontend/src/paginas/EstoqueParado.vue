@@ -13,6 +13,7 @@ import {
   abaDaDecisao,
   NOME_DA_ABA,
   ordenar,
+  textoDoExcedente,
   textoNaoAvaliado,
   type Aba,
 } from '@/composables/textosDoEstoqueParado'
@@ -148,13 +149,20 @@ async function atualizarLista() {
     <EstadoConsulta v-if="!dados" :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />
     <template v-else>
       <p v-if="dados.totais.skus_parados === 0" class="resumo">Nada parado no momento.</p>
-      <AjudaTermo v-else termo="capital">
+      <template v-else>
+        <AjudaTermo termo="capital">
+          <p class="resumo">
+            Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}.
+          </p>
+        </AjudaTermo>
+        <p v-if="dados.totais.excedente_total !== null">
+          {{ textoDoExcedente(dados.totais.excedente_total) }}
+        </p>
         <p class="resumo">
-          Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}. Ainda sem
-          decisão: {{ formatarReais(dados.capital_sem_decisao) }}. Manter custa
+          Ainda sem decisão: {{ formatarReais(dados.capital_sem_decisao) }}. Manter custa
           {{ formatarReais(dados.totais.custo_anual_manter) }} por ano.
         </p>
-      </AjudaTermo>
+      </template>
 
       <div role="status">
         <p v-if="mensagem" class="cartao confirmacao" tabindex="-1">{{ mensagem }}</p>
