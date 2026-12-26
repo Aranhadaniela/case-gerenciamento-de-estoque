@@ -16,7 +16,7 @@ test('demonstração: do zero até a Visão geral, com a faixa em todas as telas
 
   await expect(page.getByRole('heading', { name: 'Visão geral', level: 1 })).toBeVisible(LENTO)
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { name: 'Capital parado' })).toBeVisible(LENTO)
+  await expect(page.getByRole('heading', { name: 'Capital em produtos parados' })).toBeVisible(LENTO)
   for (const tela of ['/compras', '/estoque-parado', '/simulador', '/parametros', '/arquivos', '/']) {
     await page.goto(tela)
     await expect(page.getByText(faixa)).toBeVisible()

@@ -19,6 +19,7 @@ const { dados, erro, carregando, tentarDeNovo } = useConsulta(buscarVisaoGeral, 
       <CapitalEmEstoque
         :capital="dados.capital_em_estoque"
         :parado="dados.estoque_parado.capital_parado"
+        :excedente="dados.estoque_parado.excedente_valor"
       />
       <OQueFazer :visao="dados" />
     </template>

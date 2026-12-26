@@ -31,9 +31,10 @@ test('totais e itens da API; decidir vale na Visão geral e na ficha; voltar a p
   const visaoAntes = await naApi<VisaoGeral>(page, '/api/visao-geral')
   await abrirTela(page)
   const main = page.getByRole('main')
+  await expect(main).toContainText(`Capital parado: ${reais(antes.totais.capital_dos_skus_parados)}.`)
+  await expect(main).toContainText(`Desse total, ${reais(antes.totais.excedente_total)} são excedente`)
   await expect(main).toContainText(
-    `Capital parado: ${reais(antes.totais.capital_dos_skus_parados)}. ` +
-      `Ainda sem decisão: ${reais(semDecisao.totais_filtro.capital_dos_skus_parados)}. ` +
+    `Ainda sem decisão: ${reais(semDecisao.totais_filtro.capital_dos_skus_parados)}. ` +
       `Manter custa ${reais(antes.totais.custo_anual_manter)} por ano.`,
   )
   const { para_decidir, decididos } = antes.totais.decisoes

@@ -1,6 +1,6 @@
 // Os códigos da tela Estoque parado em texto. Um código desconhecido aparece como veio.
 import type { ItemParado, StatusDecisao } from '@/tipos/api'
-import { formatarData, formatarNumero } from './formatos'
+import { formatarData, formatarNumero, formatarReais } from './formatos'
 
 export type Aba = 'para_decidir' | 'decididos'
 export const NOME_DA_ABA: Record<Aba, string> = {
@@ -68,3 +68,9 @@ export function ordenar(itens: ItemParado[]): ItemParado[] {
     return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0
   })
 }
+
+/** Frase do excedente, igual na Visão geral e em Estoque parado. O valor vem da API. */
+export const textoDoExcedente = (valor: number | null) =>
+  valor === null
+    ? null
+    : `Desse total, ${formatarReais(valor)} são excedente: tudo dos produtos descontinuados ou sem venda recente e, nos demais, só o que passa do limite de dias de estoque.`

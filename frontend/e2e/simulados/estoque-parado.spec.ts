@@ -47,9 +47,11 @@ test('topo com o valor sem decisão, abas e ordem por capital', async ({ page })
     item({ sku: 'D', descricao: 'Feito', decisao: 'decidido', observacao_decisao: 'Liquidado' }),
     item({ sku: 'A', descricao: 'Empate A', capital: 900 }),
   ])
+  await expect(page.getByRole('main')).toContainText('Capital parado: R$ 98.765,43.')
   await expect(page.getByRole('main')).toContainText(
-    'Capital parado: R$ 98.765,43. Ainda sem decisão: R$ 55.555,55. Manter custa R$ 12.345,67 por ano.',
+    'Ainda sem decisão: R$ 55.555,55. Manter custa R$ 12.345,67 por ano.',
   )
+  await expect(page.getByRole('main')).toContainText(/Desse total, R\$\s1,00 são excedente: /)
   await expect(page.getByRole('tab')).toHaveText(['Para decidir (3)', 'Decididos (1)'])
   await expect(aba(page, 'Para decidir')).toHaveAttribute('aria-selected', 'true')
   await expect(nomes(page)).toHaveText(['Empate A', 'Empate B', 'Menor'])
@@ -65,6 +67,20 @@ test('topo com o valor sem decisão, abas e ordem por capital', async ({ page })
   await expect(itens(page)).not.toContainText('Decisão')
   await expect(botao(page, 'Alterar: Feito')).toBeVisible()
   expect(api.consultas).toEqual(['', '?decisao=para_decidir'])
+})
+
+test('excedente vazio no resumo: sem a frase', async ({ page }) => {
+  await simularParado(page, [item()], (e) => (e.totais.excedente_total = null as never))
+  await page.goto('/estoque-parado')
+  await expect(page.getByRole('tablist')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('Capital parado: R$ 98.765,43.')
+  await expect(page.getByRole('main')).not.toContainText('Desse total')
+})
+
+test('nada parado: sem valor e sem frase do excedente', async ({ page }) => {
+  await abrir(page, [])
+  await expect(page.getByRole('main')).toContainText('Nada parado no momento.')
+  await expect(page.getByRole('main')).not.toContainText(/Desse total|Capital parado:/)
 })
 
 test('cada motivo e ação, cobertura, item novo e códigos desconhecidos', async ({ page }) => {

@@ -9,11 +9,13 @@ import {
   formatarReaisAbreviado,
   SEM_CALCULO,
 } from '@/composables/formatos'
+import { textoDoExcedente } from '@/composables/textosDoEstoqueParado'
 import type { VisaoGeral } from '@/tipos/api'
 
 const props = defineProps<{
   capital: VisaoGeral['capital_em_estoque']
   parado: number | null
+  excedente: number | null
 }>()
 
 type Codigo = VisaoGeral['capital_em_estoque']['partes'][number]['codigo']
@@ -52,12 +54,19 @@ const semLeitura = computed(() => props.capital.skus_sem_leitura)
 <template>
   <section class="cartao" aria-labelledby="titulo-capital">
     <AjudaTermo termo="capital">
-      <h2 id="titulo-capital">Capital parado</h2>
+      <h2 id="titulo-capital">Capital em produtos parados</h2>
     </AjudaTermo>
 
     <p v-if="total === 0" class="destaque">Não há estoque.</p>
     <template v-else-if="total === null || parado === null">
       <p class="destaque">Capital parado: {{ formatarReais(parado) }}</p>
+      <template v-if="parado !== null && parado > 0">
+        <p>
+          É o valor total desses produtos, a preço de custo.
+          {{ textoDoExcedente(excedente) }}
+        </p>
+        <p>Não é dinheiro garantido: depende do preço de venda.</p>
+      </template>
       <p>Total em estoque: {{ formatarReais(total) }}</p>
     </template>
     <template v-else>
@@ -68,6 +77,13 @@ const semLeitura = computed(() => props.capital.skus_sem_leitura)
         {{ formatarReaisAbreviado(parado) }} parados, ou {{ formatarParte(parado, total) }} dos
         {{ formatarReaisAbreviado(total) }} em estoque
       </p>
+      <template v-if="parado > 0">
+        <p>
+          É o valor total desses produtos, a preço de custo.
+          {{ textoDoExcedente(excedente) }}
+        </p>
+        <p>Não é dinheiro garantido: depende do preço de venda.</p>
+      </template>
       <p class="exato">
         Valores exatos: {{ formatarReais(parado) }} parados de {{ formatarReais(total) }} em estoque.
       </p>
