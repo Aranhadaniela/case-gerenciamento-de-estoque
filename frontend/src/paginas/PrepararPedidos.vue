@@ -237,6 +237,10 @@ const falhaDe = (r: Rascunho) =>
           <template v-else>
             <p v-if="rodada.resumo"><span class="ia">Texto da IA</span></p>
             <p v-if="rodada.resumo" class="livre">{{ rodada.resumo }}</p>
+            <template v-if="rodada.resumo_do_app?.length">
+              <p><span class="ia">Calculado pelo app</span></p>
+              <p v-for="frase in rodada.resumo_do_app" :key="frase" class="livre">{{ frase }}</p>
+            </template>
             <p v-if="!rodada.rascunhos.length">O agente não criou nenhum pedido nesta preparação.</p>
           </template>
         </section>

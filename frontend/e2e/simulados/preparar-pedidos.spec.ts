@@ -789,3 +789,43 @@ for (const { nome, niveis, linha } of [
     else await expect(nivel).not.toContainText('O Simulador indica')
   })
 }
+
+test('o que o app calculou aparece separado do que a IA escreveu', async ({ page }) => {
+  const r = rodada()
+  await abrir(
+    page,
+    rodada({
+      resumo_do_app: ['Principal risco, na escolha do agente: SKU-001. Folga curta.'],
+      rascunhos: [
+        rascunho({
+          riscos: [{ id: 'SKU-001#1', sku: 'SKU-001', codigo: 'x', texto: 'Folga curta.' }],
+        }),
+      ],
+      recomendacao: {
+        ...r.recomendacao!,
+        niveis_do_simulador: { A: 0.99, B: 0.99, C: 0.99 },
+        comparacao_com_o_simulador: ['Margem perdida estimada em 90 dias: R$ 1,00 a mais.'],
+      },
+    }),
+  )
+  await expect(pedidos(page)).toContainText('Riscos Calculado pelo app')
+  await expect(pedidos(page)).toContainText('SKU-001. Folga curta.')
+  await expect(pedidos(page)).toContainText('Justificativa Texto da IA')
+  await expect(tela(page)).toContainText(/Calculado pelo app\s*Principal risco/)
+  const nivel = page.getByRole('region', { name: 'Nível de serviço recomendado pelo agente' })
+  await expect(nivel).toContainText(/Calculado pelo app\s*Margem perdida estimada em 90 dias/)
+  await expect(nivel).toContainText(/Opinião da IA\s*Equilíbrio entre caixa e falta\./)
+})
+
+test('preparação antiga continua abrindo, com os riscos marcados como texto da IA', async ({
+  page,
+}) => {
+  const antiga = rodada()
+  delete (antiga as Partial<typeof antiga>).resumo_do_app
+  delete (antiga.recomendacao as { comparacao_com_o_simulador?: string[] })
+    .comparacao_com_o_simulador
+  await abrir(page, antiga)
+  await expect(pedidos(page)).toContainText('Riscos Texto da IA')
+  await expect(pedidos(page)).toContainText('O fornecedor pode atrasar.')
+  await expect(tela(page)).not.toContainText('Calculado pelo app')
+})

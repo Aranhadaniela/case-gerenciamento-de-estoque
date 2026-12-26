@@ -529,3 +529,25 @@ def test_rodada_gravada_leva_o_que_o_simulador_indica(cliente):
     assert rodada["recomendacao"]["niveis_do_simulador"] == {"A": 0.99, "B": 0.99, "C": 0.99}
     modelo(cliente, [comparar()], [rascunho("F01", [AGORA]), posicao("uniforme_0.99"), concluir()])
     assert rodar(cliente)["recomendacao"]["niveis_do_simulador"] is None
+
+
+def test_riscos_e_frases_do_app_sao_gravados_e_rodada_antiga_abre(cliente, banco):
+    usar = {"id": AGORA, "codigo": "prazo_varia_muito"}
+    modelo(cliente, [comparar()], [rascunho("F01", [AGORA], riscos=[usar]), posicao(),
+                                   chamada("concluir", resumo="Feito.", principal_risco=usar)])
+    rodada = rodar(cliente)
+    assert rodada["rascunhos"][0]["riscos"][0]["texto"].startswith("O prazo de entrega varia muito")
+    assert rodada["resumo_do_app"][0].startswith("Principal risco") and len(rodada["resumo_do_app"]) == 2
+    assert rodada["recomendacao"]["comparacao_com_o_simulador"]
+
+    # como as rodadas gravadas antes: riscos em texto, sem frases nem comparação
+    with banco() as s:
+        gravada = s.query(RodadaAgenteModelo).one()
+        gravada.passos = [{k: v for k, v in p.items() if k != "frases_do_app"} for p in gravada.passos]
+        gravada.recomendacao = {k: v for k, v in gravada.recomendacao.items()
+                                if k not in ("comparacao_com_o_simulador", "niveis_do_simulador")}
+        s.query(RascunhoPedidoModelo).one().riscos = ["O fornecedor pode atrasar."]
+        s.commit()
+    antiga = cliente.get("/api/agente/rodadas/ultima").json()
+    assert antiga["rascunhos"][0]["riscos"] == ["O fornecedor pode atrasar."]
+    assert antiga["resumo_do_app"] == [] and antiga["recomendacao"]["comparacao_com_o_simulador"] == []

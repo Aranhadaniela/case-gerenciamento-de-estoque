@@ -577,8 +577,15 @@ digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como 
 - O agente recebe qual cenário o Simulador recomenda (maior ganho líquido). Se a posição dele for outra, a tela e o
   script mostram essa indicação em uma linha escrita pelo código, e as instruções pedem que ele explique a diferença.
   Das compras fora do orçamento, ele recebe só a contagem por motivo.
-- As instruções pedem que cada justificativa e cada risco citem o SKU ou o fornecedor e o fato dos dados que os sustenta.
-  Isso **não é conferido** pelo app.
+- **Fatos vêm do código.** O app monta os riscos verdadeiros de cada compra (chega depois da falta; folga de até 3
+  dias; prazo que varia 30% ou mais da média; fornecedor com pedido atrasado; depende da compra anterior; lote mínimo
+  alto; pouco histórico). O agente só escolhe quais mostrar, pelo código. Também são escritos pelo app: a frase do
+  principal risco (escolhido pelo agente), o aviso sobre compras fora do orçamento e a comparação em números entre a
+  escolha do agente e a do Simulador. A tela e o script separam o que o app calculou do que a IA escreveu.
+- Justificativas, motivos e resumo que dizem quando o estoque acaba são recusados (conferência por palavras, que não
+  pega todas as formas).
+- O agente recebe qual cenário o Simulador recomenda (maior ganho líquido) e, das compras fora do orçamento, só a
+  contagem por motivo.
 - No máximo **6 chamadas** ao modelo por rodada (a nova tentativa após falha temporária conta). Se acabarem, a rodada
   fica `incompleta`. Os rascunhos já montados são gravados para revisão e substituem só os pendentes que repetem alguma
   compra deles; sem rascunho montado, nada muda. Outros erros do provedor no meio da rodada não gravam nada.

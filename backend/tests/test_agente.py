@@ -6,6 +6,7 @@ import httpx
 import pandas as pd
 import pytest
 
+from app.agente.riscos import riscos_da_compra
 from app.agente import erros
 from app.agente.cliente import ClienteIA
 from app.agente.contexto import Contexto
@@ -127,7 +128,7 @@ def test_mensagem_do_modelo_volta_como_veio(contexto):
     (rascunho("F99", [AGORA]), "Fornecedor desconhecido"),
     (rascunho("F01", [AGORA, AGORA]), "ids repetidos"),
     (rascunho("F01", [AGORA], justificativa="Comprar 180 unidades."), "tem números"),
-    (rascunho("F01", [AGORA], riscos=["Atraso de ² semanas."]), "tem números"),
+    (rascunho("F01", [AGORA], justificativa="Atraso de ² semanas."), "tem números"),
     (rascunho("F01", [AGORA], justificativa=f"O item {AGORA} é urgente."), "tem números"),
     (rascunho("F01", [AGORA], pedido_ao_fornecedor="antecipar_entrega"), "antecipar_entrega só vale"),
     (chamada("segurar_sugestao", id=AGORA, motivo="Esperar 2 semanas."), "tem números"),
@@ -386,3 +387,90 @@ def test_compras_fora_vao_so_contadas_por_motivo(contexto):
     assert sum(contagem.values()) == len(do_grupo(contexto, "fora_do_orcamento")) == 75
     assert contagem["nao_cabe_no_saldo"] > 0 and contagem["depende_da_compra_anterior"] > 0
     assert "motivo_orcamento" not in json.dumps(r)  # a lista não vai
+
+
+# ------------------------------------------------------------------ fatos vêm do código
+
+def risco(codigo, ident=AGORA):
+    return {"id": ident, "codigo": codigo}
+
+
+def test_compra_que_chega_antes_de_o_estoque_acabar(contexto):
+    x = contexto.item_para_modelo(AGORA)  # SKU-015: chega dois dias antes
+    assert x["chega_depois_da_falta"] is False and x["pode_antecipar_entrega"] is False
+    assert [r["codigo"] for r in x["riscos"]] == ["pouca_folga_na_chegada", "prazo_varia_muito"]
+    assert "chega em 08/07/2026" in x["riscos"][0]["texto"] and "10/07/2026" in x["riscos"][0]["texto"]
+
+
+def test_risco_verdadeiro_leva_o_texto_do_codigo_e_vira_o_principal(contexto):
+    escolhido = risco("pouca_folga_na_chegada") | {"texto": "Texto que a IA inventou."}
+    r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA], riscos=[escolhido]), posicao(),
+                                          chamada("concluir", resumo="Pedido preparado.",
+                                                  principal_risco=risco("pouca_folga_na_chegada"))])
+    (gravado,) = r["rascunhos"][0]["riscos"]
+    assert gravado == {"id": AGORA, "sku": "SKU-015", "codigo": "pouca_folga_na_chegada",
+                       "texto": contexto.item_para_modelo(AGORA)["riscos"][0]["texto"]}
+    principal, orcamento = r["resumo_do_app"]
+    assert principal == f"Principal risco, na escolha do agente: SKU-015. {gravado['texto']}"
+    assert orcamento.startswith("75 compras ficaram fora do orçamento: 17 não cabem no saldo, 58 dependem")
+    assert "margem zero" not in orcamento and r["passos"][-1]["frases_do_app"] == r["resumo_do_app"]
+
+
+@pytest.mark.parametrize("falso_risco", [risco("chega_depois_da_falta"), risco("fornecedor_com_atraso"),
+                                         risco("inventado"), risco("prazo_varia_muito", "SKU-017#1"),
+                                         "O fornecedor pode atrasar."])
+def test_risco_que_nao_vale_e_recusado(contexto, falso_risco):
+    r, falso = rodar(contexto, [comparar()], [rascunho("F01", [AGORA], riscos=[falso_risco])],
+                     [rascunho("F01", [AGORA]), posicao(), concluir()])
+    assert "risco" in erros_de(falso, 2)
+    assert r["status"] == "concluida" and r["rascunhos"][0]["riscos"] == []
+    assert r["resumo_do_app"][0] == "Nenhum risco foi apontado nos pedidos."
+
+
+@pytest.mark.parametrize("principal", [None, risco("fornecedor_com_atraso")])
+def test_principal_risco_tem_de_ser_um_dos_usados(contexto, principal):
+    args = {"resumo": "Feito."} | ({"principal_risco": principal} if principal else {})
+    usar = rascunho("F01", [AGORA], riscos=[risco("prazo_varia_muito")])
+    r, falso = rodar(contexto, [comparar()], [usar, posicao(), chamada("concluir", **args)],
+                     [chamada("concluir", resumo="Feito.", principal_risco=risco("prazo_varia_muito"))])
+    assert "principal_risco" in erros_de(falso, 2) and r["status"] == "concluida"
+
+
+def test_compra_antecipada_usa_as_datas_da_antecipacao(contexto):
+    x = contexto.itens["SKU-017#1"]
+    a = x["antecipacao"]
+    assert a["dias_antecipados"] > 0
+    folga = dict(x, data_estoque_acaba=a["nova_chegada"] + pd.Timedelta(days=2))
+    (achado,) = [r for r in riscos_da_compra(folga, 10, 1, False) if r["codigo"] == "pouca_folga_na_chegada"]
+    assert f"{a['nova_chegada']:%d/%m/%Y}" in achado["texto"]
+    assert f"{x['chegada_prevista']:%d/%m/%Y}" not in achado["texto"]
+
+
+def test_demais_riscos_e_limites(contexto):
+    base = contexto.itens[AGORA]
+    acaba = base["antecipacao"]["nova_chegada"] + pd.Timedelta(days=4)
+    item = dict(base, ordem=2, data_estoque_acaba=acaba,
+                alertas=["lote_minimo_acima_da_cobertura", "pouco_historico"])
+    assert [r["codigo"] for r in riscos_da_compra(item, 10, 2.9, True)] == [
+        "fornecedor_com_atraso", "depende_da_compra_anterior", "lote_minimo_alto", "pouco_historico"]
+    assert riscos_da_compra(dict(base, data_estoque_acaba=None), 10, 2.9, False) == []
+
+
+@pytest.mark.parametrize("texto", ["O estoque acaba antes da chegada prevista.", "O estoque vai zerar logo.",
+                                   "Acaba o estoque se esperar.", "A entrega chega depois do necessário."])
+def test_justificativa_nao_afirma_quando_o_estoque_acaba(contexto, texto):
+    r, falso = rodar(contexto, [comparar()], [rascunho("F01", [AGORA], justificativa=texto)],
+                     [rascunho("F01", [AGORA]), posicao(), concluir()])
+    assert "afirma quando o estoque acaba" in erros_de(falso, 2) and r["status"] == "concluida"
+
+
+def test_comparacao_escrita_pelo_codigo_quando_difere_do_simulador(contexto):
+    r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao(), concluir()])
+    linhas = r["recomendacao"]["comparacao_com_o_simulador"]
+    assert "99% para todos" in linhas[0]
+    assert linhas[1:] == [
+        "Capital parado no estoque de segurança (enquanto o nível valer): R$ 7.613,42 a menos.",
+        "Margem perdida estimada em 90 dias: R$ 680,47 a mais.",
+        "Ganho líquido estimado por ano, em relação a 90% para todos: R$ 932,47 a menos."]
+    r, _ = rodar(contexto, [comparar()], [rascunho("F01", [AGORA]), posicao("uniforme_0.99"), concluir()])
+    assert r["recomendacao"]["comparacao_com_o_simulador"] == []

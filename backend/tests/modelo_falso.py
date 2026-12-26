@@ -15,7 +15,7 @@ def chamada(nome: str, _id: str | None = None, **args) -> dict:
 
 def rascunho(fornecedor: str, ids: list, **troca) -> dict:
     args = {"fornecedor": fornecedor, "ids": ids, "justificativa": "Compra necessária agora.",
-            "riscos": ["Atraso do fornecedor."], "pedido_ao_fornecedor": "nenhum"} | troca
+            "riscos": [], "pedido_ao_fornecedor": "nenhum"} | troca
     return chamada("criar_rascunho", _id=f"call_rascunho_{fornecedor}_{len(ids)}", **args)
 
 

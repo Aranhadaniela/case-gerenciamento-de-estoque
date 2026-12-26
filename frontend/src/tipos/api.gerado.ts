@@ -1394,7 +1394,7 @@ export interface components {
             /** Justificativa */
             justificativa: string;
             /** Riscos */
-            riscos: string[];
+            riscos: (components["schemas"]["RiscoDoApp"] | string)[];
             /**
              * Pedido Ao Fornecedor
              * @enum {string}
@@ -1435,6 +1435,11 @@ export interface components {
             niveis_do_simulador?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Comparacao Com O Simulador
+             * @default []
+             */
+            comparacao_com_o_simulador: string[];
             /** Total */
             total: {
                 [key: string]: number | null;
@@ -1456,6 +1461,20 @@ export interface components {
             unidades: number;
             /** Valor */
             valor: number;
+        };
+        /**
+         * RiscoDoApp
+         * @description Escrito pelo código; o agente só escolheu o código.
+         */
+        RiscoDoApp: {
+            /** Id */
+            id: string;
+            /** Sku */
+            sku: string;
+            /** Codigo */
+            codigo: string;
+            /** Texto */
+            texto: string;
         };
         /** RodadaDoAgente */
         RodadaDoAgente: {
@@ -1484,6 +1503,11 @@ export interface components {
             data_referencia: string;
             /** Resumo */
             resumo: string | null;
+            /**
+             * Resumo Do App
+             * @default []
+             */
+            resumo_do_app: string[];
             /** Explicacao */
             explicacao: string | null;
             /** Passos */

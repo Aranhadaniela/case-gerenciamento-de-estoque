@@ -143,6 +143,7 @@ def ultima(sessao: Session, espaco_id: int) -> dict | None:
     return {c: getattr(rodada, c) for c in (
         "id", "iniciada_em", "duracao_segundos", "modelo", "status", "chamadas", "data_referencia", "resumo",
         "explicacao", "passos", "seguradas", "recomendacao", "ja_aprovadas")} | {
+        "resumo_do_app": next((p["frases_do_app"] for p in rodada.passos if p.get("frases_do_app")), []),
         "rascunhos": [_rascunho(sessao, r)
                       for r in agente_repo.rascunhos_da_rodada(sessao, espaco_id, rodada.id)],
         "pendentes_anteriores": [_rascunho(sessao, r) for r in

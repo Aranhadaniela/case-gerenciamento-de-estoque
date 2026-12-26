@@ -39,6 +39,14 @@ class ItemDoRascunho(Esquema):
     chega_depois_da_falta: bool
 
 
+class RiscoDoApp(Esquema):
+    """Escrito pelo código; o agente só escolheu o código."""
+    id: str
+    sku: str
+    codigo: str
+    texto: str
+
+
 class Rascunho(Esquema):
     id: int
     rodada_id: int
@@ -46,7 +54,7 @@ class Rascunho(Esquema):
     nome_fornecedor: str
     status: Literal["pendente", "aprovado", "descartado", "substituido"]
     justificativa: str
-    riscos: list[str]
+    riscos: list[RiscoDoApp | str]  # texto solto: rodada antiga, escrito pela IA
     pedido_ao_fornecedor: Literal["nenhum", "antecipar_entrega"]
     data_pedido: date
     decidido_em: DataHora | None
@@ -76,6 +84,7 @@ class RecomendacaoDeNivel(Esquema):
     niveis: dict[str, float]
     em_uso: bool
     niveis_do_simulador: dict[str, float] | None = None  # o que o Simulador indica, só quando difere
+    comparacao_com_o_simulador: list[str] = []  # escrita pelo código
     total: dict[str, float | None]
     diferenca_vs_em_uso: dict[str, float | None]
     compras_90_dias: dict[str, float | None]
@@ -90,6 +99,7 @@ class RodadaDoAgente(Esquema):
     chamadas: int
     data_referencia: date
     resumo: str | None
+    resumo_do_app: list[str] = []  # frases escritas pelo código; vazio nas rodadas antigas
     explicacao: str | None
     passos: list[PassoDoAgente]
     rascunhos: list[Rascunho]

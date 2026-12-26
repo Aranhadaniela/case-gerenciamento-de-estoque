@@ -45,7 +45,13 @@ async function buscarNomes() {
         O Simulador indica {{ noMeioDaFrase(rodada.recomendacao.niveis_do_simulador) }}, pelo maior
         ganho líquido.
       </p>
-      <p><span class="ia">Texto da IA</span></p>
+      <template v-if="rodada.recomendacao.comparacao_com_o_simulador?.length">
+        <p><span class="ia">Calculado pelo app</span></p>
+        <p v-for="linha in rodada.recomendacao.comparacao_com_o_simulador" :key="linha">
+          {{ linha }}
+        </p>
+      </template>
+      <p><span class="ia">Opinião da IA</span></p>
       <p class="livre">{{ rodada.recomendacao.justificativa }}</p>
       <p>
         Isto não muda nada sozinho. O Simulador usa só o maior ganho estimado; o agente é uma IA que

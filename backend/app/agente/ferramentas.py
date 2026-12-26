@@ -1,13 +1,13 @@
 """As 9 ferramentas: descrição enviada ao modelo e execução. Guardam o estado da rodada em memória;
 nada vai para o banco aqui."""
-import math
 import re
 import unicodedata
 
 import pandas as pd
 
 from app.agente.contexto import Contexto, dia, num
-from app.agente.regras import ErroDeRegra, conferir_rascunho, texto_sem_numeros
+from app.agente.regras import ErroDeRegra, conferir_rascunho, texto_sem_datas_de_estoque, texto_sem_numeros
+from app.agente.riscos import comparacao_de_cenarios, frase_do_orcamento
 from app.calculo.compras import GRUPO_AGORA, GRUPO_FORA, GRUPO_PROXIMAS
 
 LIMITE_LISTA, LIMITE_MAXIMO, MAXIMO_SKUS = 20, 50, 10
@@ -37,6 +37,7 @@ def _f(nome: str, descricao: str, propriedades: dict | None = None, obrigatorias
 _TEXTO = {"type": "string"}
 _LIMITE = {"type": "integer", "description": f"Máximo de linhas (até {LIMITE_MAXIMO})."}
 _LISTA = {"type": "array", "items": {"type": "string"}}
+_RISCO = {"type": "object", "properties": {"id": _TEXTO, "codigo": _TEXTO}, "required": ["id", "codigo"]}
 
 DESCRICOES = [
     _f("listar_compras", "Lista sugestões de compra.",
@@ -49,9 +50,11 @@ DESCRICOES = [
     _f("comparar_niveis_servico", "Cenários do simulador de nível de serviço. O cenário em_uso é o atual; "
        "indicado_pelo_simulador diz qual o Simulador recomenda, e por qual critério."),
     _f("criar_rascunho", "Cria o rascunho de um pedido para um fornecedor. Textos sem números. "
-       "pedido_ao_fornecedor é 'nenhum', a não ser que algum dos ids chegue depois de o estoque acabar (em item "
-       "com se_antecipar, vale o chega_depois_da_falta de dentro dele); só então pode ser 'antecipar_entrega'.",
-       {"fornecedor": _TEXTO, "ids": _LISTA, "justificativa": _TEXTO, "riscos": _LISTA,
+       "pedido_ao_fornecedor só pode ser 'antecipar_entrega' se algum dos ids tiver pode_antecipar_entrega "
+       "verdadeiro; senão, 'nenhum'. A justificativa explica a decisão, sem datas e sem dizer quando o estoque acaba.",
+       {"fornecedor": _TEXTO, "ids": _LISTA, "justificativa": _TEXTO,
+        "riscos": {"type": "array", "description": "Os riscos a mostrar, escolhidos entre os de cada compra.",
+                   "items": _RISCO},
         "pedido_ao_fornecedor": {"type": "string", "enum": ["nenhum", "antecipar_entrega"]}},
        ["fornecedor", "ids", "justificativa", "riscos", "pedido_ao_fornecedor"]),
     _f("segurar_sugestao", "Deixa uma sugestão fora dos pedidos, com o motivo (sem números).",
@@ -60,7 +63,9 @@ DESCRICOES = [
        f"do simulador, ou '{MANTER}' para manter o atual. Não muda os parâmetros. Só depois de ler o resultado de "
        "comparar_niveis_servico.",
        {"cenario": _TEXTO, "justificativa": _TEXTO}, ["cenario", "justificativa"]),
-    _f("concluir", "Encerra a rodada com um resumo (sem números), que diz qual é o principal risco.", {"resumo": _TEXTO}, ["resumo"]),
+    _f("concluir", "Encerra a rodada com um resumo do que foi feito (sem números). Se algum rascunho tem risco, "
+       "principal_risco é obrigatório: um dos que você usou. O app escreve a frase do risco e a do orçamento.",
+       {"resumo": _TEXTO, "principal_risco": _RISCO}, ["resumo"]),
 ]
 
 
@@ -83,6 +88,7 @@ class Ferramentas:
         self.seguradas: dict[str, str] = {}
         self.recomendacao: dict | None = None
         self.resumo: str | None = None
+        self.frases_do_app: list[str] = []
         self._comparou = self._viu_cenarios = False
         self.codigos = set(contexto.cadastro["sku"]) | contexto.fornecedores
 
@@ -104,6 +110,22 @@ class Ferramentas:
         if funcao is None:
             raise ErroDeRegra(f"Ferramenta desconhecida: {nome}.")
         return funcao(args)
+
+    def _texto_de_decisao(self, valor, campo: str) -> str:
+        return texto_sem_datas_de_estoque(self._texto(valor, campo), campo)
+
+    def _risco(self, pedido, ids: list) -> dict:
+        """O risco que o agente escolheu, com o texto do código. Recusa o que não vale para a compra."""
+        if not isinstance(pedido, dict):
+            raise ErroDeRegra("Cada risco é um objeto com 'id' (da compra) e 'codigo'.")
+        ident, codigo = pedido.get("id"), pedido.get("codigo")
+        if ident not in ids:
+            raise ErroDeRegra(f"{ident}: o risco precisa ser de uma compra deste pedido.")
+        validos = {r["codigo"]: r["texto"] for r in self.c.itens[ident]["riscos"]}
+        if codigo not in validos:
+            raise ErroDeRegra(f"{ident}: o risco '{codigo}' não vale para esta compra. "
+                              + (f"Valem: {', '.join(validos)}." if validos else "Ela não tem riscos."))
+        return {"id": ident, "sku": self.c.itens[ident]["sku"], "codigo": codigo, "texto": validos[codigo]}
 
     def _texto(self, valor, campo: str) -> str:
         return texto_sem_numeros(valor, campo, self.codigos)
@@ -154,10 +176,7 @@ class Ferramentas:
         custo = self.c.tabelas["skus"].set_index("sku")["custo_unitario"]
         linhas = []
         for _, p in self.c.abertos.sort_values(["data_pedido", "sku"]).iterrows():
-            r = self.c.por_sku.loc[p["sku"]]
-            prazo = num(r["lead_time"])
-            chegada = None if prazo is None else p["data_pedido"] + pd.Timedelta(days=math.ceil(prazo))
-            atrasado = chegada is not None and chegada <= self.c.data_ref
+            chegada, atrasado = self.c.chegada_do_aberto(p), self.c.atrasado(p)
             if (atrasado if filtro == "atrasados" else p["sku"] in parados):
                 linhas.append({"sku": p["sku"], "fornecedor": p["fornecedor"], "data_pedido": dia(p["data_pedido"]),
                                "chegada_prevista": dia(chegada), "quantidade_unidades": int(p["quantidade"]),
@@ -202,13 +221,16 @@ class Ferramentas:
         fornecedor, ids, pedido = a.get("fornecedor"), a.get("ids"), a.get("pedido_ao_fornecedor", "nenhum")
         if not isinstance(fornecedor, str) or not isinstance(ids, list):
             raise ErroDeRegra("Informe 'fornecedor' (texto) e 'ids' (lista).")
-        justificativa = self._texto(a.get("justificativa"), "justificativa")
-        riscos = a.get("riscos") or []
-        if not isinstance(riscos, list):
-            raise ErroDeRegra("'riscos' deve ser uma lista de textos.")
-        riscos = [self._texto(r, "riscos") for r in riscos]
+        justificativa = self._texto_de_decisao(a.get("justificativa"), "justificativa")
+        escolhidos = a.get("riscos") or []
+        if not isinstance(escolhidos, list):
+            raise ErroDeRegra("'riscos' deve ser uma lista.")
         conferir_rascunho(fornecedor, ids, pedido, self.c.itens, self.c.fornecedores, self.em_rascunho,
                           set(self.seguradas), self.c.ja_aprovadas)
+        riscos = []
+        for r in (self._risco(x, ids) for x in escolhidos):
+            if r not in riscos:
+                riscos.append(r)
         self.rascunhos.append({"fornecedor": fornecedor, "ids": list(ids), "justificativa": justificativa,
                                "riscos": riscos, "pedido_ao_fornecedor": pedido})
         return ({"ok": True, "itens": len(ids)},
@@ -220,7 +242,7 @@ class Ferramentas:
             raise ErroDeRegra(f"{ident}: esse id não existe.")
         if ident in self.em_rascunho or ident in self.c.ja_aprovadas:
             raise ErroDeRegra(f"{ident}: já está em um rascunho; não pode ser segurada.")
-        self.seguradas[ident] = self._texto(a.get("motivo"), "motivo")
+        self.seguradas[ident] = self._texto_de_decisao(a.get("motivo"), "motivo")
         return {"ok": True}, f"{ident} segurada."
 
     def _recomendar_nivel(self, a):
@@ -237,11 +259,14 @@ class Ferramentas:
                               "estoque) e o risco de faltar produto.")
         c = cenarios[ident]
         manter = c["niveis"] == cenarios[MANTER]["niveis"]
-        indicado = self._do_simulador()["niveis"]
+        do_simulador = self._do_simulador()
+        indicado = do_simulador["niveis"]
         self.recomendacao = {"cenario": ident, "justificativa": justificativa, "niveis": c["niveis"],
                              "em_uso": manter,
                              # só quando difere: a tela e o script mostram, sem depender do texto da IA
                              "niveis_do_simulador": None if c["niveis"] == indicado else indicado,
+                             "comparacao_com_o_simulador": [] if c["niveis"] == indicado else
+                             comparacao_de_cenarios(c, do_simulador),
                              "total": {k: num(v) for k, v in c["total"].items()
                                                               if k != "diferenca_vs_em_uso" and k != "skus"},
                              "diferenca_vs_em_uso": {k: num(v) for k, v in c["total"]["diferenca_vs_em_uso"].items()},
@@ -250,7 +275,7 @@ class Ferramentas:
         return {"ok": True}, passo
 
     def _concluir(self, a):
-        resumo = self._texto(a.get("resumo"), "resumo")
+        resumo = self._texto_de_decisao(a.get("resumo"), "resumo")
         problemas = []
         if faltam := self.faltam_de_agora:
             problemas.append("estas compras de agora precisam entrar em um rascunho ou ser seguradas com "
@@ -259,5 +284,21 @@ class Ferramentas:
             problemas.append("falta a sua posição sobre o nível de serviço. " + COMO_TOMAR_POSICAO)
         if problemas:
             raise ErroDeRegra("Ainda não dá para concluir: " + " Também: ".join(problemas))
+        usados = [r for d in self.rascunhos for r in d["riscos"]]
+        escolha = a.get("principal_risco")
+        principal = None
+        if usados:
+            par = (escolha.get("id"), escolha.get("codigo")) if isinstance(escolha, dict) else None
+            principal = next((r for r in usados if (r["id"], r["codigo"]) == par), None)
+            if principal is None:
+                raise ErroDeRegra("Informe 'principal_risco' com um dos riscos usados nos rascunhos: "
+                                  + "; ".join(f"id {r['id']}, codigo {r['codigo']}" for r in usados) + ".")
+        elif escolha:
+            raise ErroDeRegra("Nenhum rascunho tem risco: conclua sem 'principal_risco'.")
         self.resumo = resumo
+        self.frases_do_app = [
+            f"Principal risco, na escolha do agente: {principal['sku']}. {principal['texto']}" if principal
+            else "Nenhum risco foi apontado nos pedidos."]
+        if aviso := frase_do_orcamento(self.c.fora_por_motivo()):
+            self.frases_do_app.append(aviso)
         return {"ok": True}, "Rodada concluída."

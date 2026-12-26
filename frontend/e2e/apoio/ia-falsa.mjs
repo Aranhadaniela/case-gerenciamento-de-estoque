@@ -33,6 +33,17 @@ function responder({ messages }) {
   const usados = new Set([...porFornecedor.values()].flatMap((ids) => [...ids]))
   const sobra = proximas.find((x) => !usados.has(x.id))
 
+  // Os riscos saem da lista que o app manda em cada compra.
+  const itens = new Map([...resumo.compras_agora, ...proximas].map((x) => [x.id, x]))
+  const usados_riscos = []
+  const riscosDe = (ids) => {
+    const riscos = [...ids].flatMap((id) =>
+      (itens.get(id)?.riscos ?? []).map((r) => ({ id, codigo: r.codigo })),
+    )
+    usados_riscos.push(...riscos)
+    return riscos
+  }
+
   return [
     ...[...porFornecedor].map(([fornecedor, ids], n) =>
       chamada(
@@ -41,7 +52,7 @@ function responder({ messages }) {
           fornecedor,
           ids: [...ids],
           justificativa: 'Juntar as compras deste fornecedor em um pedido.',
-          riscos: ['O fornecedor pode atrasar.'],
+          riscos: riscosDe(ids),
           pedido_ao_fornecedor: 'nenhum',
         },
         n + 2,
@@ -49,7 +60,11 @@ function responder({ messages }) {
     ),
     ...(sobra ? [chamada('segurar_sugestao', { id: sobra.id, motivo: 'Ainda é cedo.' }, 90)] : []),
     chamada('recomendar_nivel', { cenario: 'uniforme_0.98', justificativa: 'Equilíbrio entre caixa e falta.' }, 91),
-    chamada('concluir', { resumo: 'Pedidos preparados para revisão.' }, 92),
+    chamada(
+      'concluir',
+      { resumo: 'Pedidos preparados para revisão.', principal_risco: usados_riscos[0] },
+      92,
+    ),
   ]
 }
 

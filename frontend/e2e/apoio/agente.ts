@@ -53,6 +53,7 @@ export const rodada = (mudancas: Partial<RodadaDoAgente> = {}): RodadaDoAgente =
   data_referencia: '2026-06-30',
   resumo: 'Pedidos preparados para revisão.',
   explicacao: null,
+  resumo_do_app: [],
   passos: [
     { chamada: 1, ferramenta: 'listar_compras', ok: true, resumo: 'Sugestões listadas.' },
     { chamada: 2, ferramenta: 'ferramenta_nova', ok: false, resumo: 'Não deu.' },
@@ -67,6 +68,7 @@ export const rodada = (mudancas: Partial<RodadaDoAgente> = {}): RodadaDoAgente =
     justificativa: 'Equilíbrio entre caixa e falta.',
     niveis: { A: 0.98, B: 0.98, C: 0.98 },
     em_uso: false,
+    comparacao_com_o_simulador: [],
     total: {},
     diferenca_vs_em_uso: {},
     compras_90_dias: {},

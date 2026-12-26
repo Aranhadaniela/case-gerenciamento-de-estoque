@@ -66,9 +66,17 @@ async function descartar(sim: boolean) {
     <!-- Interpolação do Vue: o texto da IA é sempre texto, nunca HTML. -->
     <h4>Justificativa <span class="ia">Texto da IA</span></h4>
     <p class="livre">{{ rascunho.justificativa }}</p>
-    <h4>Riscos <span class="ia">Texto da IA</span></h4>
+    <!-- Riscos em texto solto são de preparações antigas, escritos pela IA. -->
+    <h4>
+      Riscos
+      <span v-if="rascunho.riscos.length" class="ia">{{
+        rascunho.riscos.some((r) => typeof r === 'string') ? 'Texto da IA' : 'Calculado pelo app'
+      }}</span>
+    </h4>
     <ul v-if="rascunho.riscos.length">
-      <li v-for="(risco, i) in rascunho.riscos" :key="i" class="livre">{{ risco }}</li>
+      <li v-for="(risco, i) in rascunho.riscos" :key="i" class="livre">
+        {{ typeof risco === 'string' ? risco : `${risco.sku}. ${risco.texto}` }}
+      </li>
     </ul>
     <p v-else>Nenhum risco apontado.</p>
 

@@ -122,6 +122,12 @@ test('rodar, aprovar, ver a mensagem, descartar, recarregar e ficar desatualizad
     'O Simulador indica 99% para todos, pelo maior ganho líquido.',
   )
 
+  // Riscos, frases do resumo e comparação vêm do app.
+  await expect(page.getByRole('main')).toContainText('Folga curta: chega em 08/07/2026')
+  await expect(page.getByRole('main')).toContainText('Principal risco, na escolha do agente: SKU-015.')
+  await expect(page.getByRole('main')).toContainText('fora do orçamento')
+  await expect(page.getByRole('main')).toContainText('Margem perdida estimada em 90 dias:')
+
   const [primeiro, segundo] = [r.rascunhos[0]!, r.rascunhos[1]!]
   await page.getByRole('button', { name: `Aprovar: ${primeiro.nome_fornecedor}` }).click()
   await expect(pedidos.nth(0).locator('.situacao')).toHaveText(/^Aprovado em /)
