@@ -58,7 +58,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](seguranc
 | `PUT /api/parametros` | Grava os parâmetros e as campanhas (percentuais como fração: 0,12 = 12%). |
 | `GET /api/visao-geral` | Capital em estoque dividido sem sobreposição (`skus_sem_leitura` conta os produtos sem leitura de estoque, fora da conta), estoque parado, rupturas, compras do grupo "agora" ainda não aprovadas (`ja_aprovadas` conta as demais) e SKUs no ponto de pedido. |
 | `GET /api/compras-sugeridas` | Plano de 90 dias. Filtros: `fornecedor`, `categoria`, `classe`, `grupo` (`agora`, `proximas`, `fora_do_orcamento`). O filtro vale **depois** do orçamento. Cada sugestão informa `ja_aprovada`; `pedidos_aprovados_antes_da_mudanca` conta os aprovados que já não dá para ligar às sugestões. |
-| `GET /api/compras-sugeridas/planilha` | Planilha `.xlsx` com o plano completo (sem filtros). |
+| `GET /api/compras-sugeridas/planilha` | Planilha `.xlsx` com o plano completo (sem filtros): Resumo, O que comprar, Fora do orçamento, Estoque parado, Como foi calculado e Detalhes. O que já foi aprovado não soma em pedir agora nem em programar. |
 | `GET /api/rupturas` | Venda perdida por ruptura. `periodo`: `90d` (padrão) ou `historico`; mesmos filtros de fornecedor, categoria e classe. |
 | `GET /api/estoque-parado` | Itens parados e sem dados para avaliar. Filtros: `fornecedor`, `categoria`, `classe`, `motivo`, `decisao` (`para_decidir` ou `decididos`). |
 | `PUT /api/estoque-parado/{sku}` | Grava a decisão (`pendente`, `em_analise` ou `decidido`) e uma observação. |

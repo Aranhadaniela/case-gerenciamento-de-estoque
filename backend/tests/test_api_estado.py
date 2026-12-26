@@ -264,7 +264,7 @@ def test_reenvio_mantem_decisoes_e_a_do_sku_que_sai_fica_guardada(cliente):
 # ---------------------------------------------------------------- planilha: texto nunca vira fórmula
 def test_texto_que_parece_formula_fica_como_texto():
     compras = {
-        "data_referencia": "2026-06-30", "observacao": "=SOMA(A1)", "fatores_campanha": [], "pedidos_em_aberto": {"valor": 0},
+        "data_referencia": "2026-06-30", "observacao": "=SOMA(A1)", "fatores_campanha": [], "pedidos_em_aberto": {"valor": 0}, "pedidos_aprovados_antes_da_mudanca": 0,
         "totais": {"orcamento": 1.0, "valor_usado": 1.0, "saldo": 0.0, "necessidade_total": 1.0, "margem_protegida": 1.0,
                    "margem_em_risco": 0.0, "grupos": {g: {"sugestoes": 1, "valor": 1.0} for g in
                                                       ("agora", "proximas", "fora_do_orcamento")}},
@@ -276,11 +276,12 @@ def test_texto_que_parece_formula_fica_como_texto():
     parado = {"totais": {"skus_parados": 0, "capital_dos_skus_parados": 0.0, "custo_anual_manter": 0.0,
                          "decisoes": {"para_decidir": 0, "decididos": 0}}, "itens": [], "nao_avaliados": []}
     wb = load_workbook(io.BytesIO(planilha.construir(compras, parado)))
-    ws = wb["Dentro do orçamento"]
-    for coluna, texto in ((2, "=1+1"), (3, "+cmd"), (4, "-x"), (5, "@a")):
-        c = ws.cell(row=2, column=coluna)
-        assert c.value == texto and c.data_type == "s"  # texto, não fórmula
-    assert wb["Premissas"]["A2"].data_type == "s"
+    for aba, linha, colunas in (("Detalhes", 2, (2, 3, 4, 5)), ("O que comprar", 3, (4, 3, None, 5))):
+        for coluna, texto in zip(colunas, ("=1+1", "+cmd", "-x", "@a")):
+            if coluna:
+                c = wb[aba].cell(row=linha, column=coluna)
+                assert c.value == texto and c.data_type == "s"  # texto, não fórmula
+    assert not [c for ws in wb for l in ws.iter_rows() for c in l if c.data_type == "f"]
 
 
 def test_sem_nan_mesmo_com_poucos_dados(cliente):

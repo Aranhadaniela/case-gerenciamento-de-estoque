@@ -95,7 +95,14 @@ Nas telas, **compra** é um produto com sua quantidade. **Pedido** é o conjunto
 
 ### Compras
 
-A planilha baixada traz o plano completo.
+A planilha baixada traz o plano completo, em seis abas:
+
+- **Resumo:** quanto pedir agora, quanto programar, quanto sobra do orçamento e quanto ficou de fora, com os totais por fornecedor.
+- **O que comprar:** as compras que cabem no orçamento, por data, com a situação (pedir agora, programar ou já aprovada).
+- **Fora do orçamento:** o que não coube e por quê.
+- **Estoque parado:** motivo, capital parado, excedente, ação sugerida e decisão.
+- **Como foi calculado:** as regras em frases curtas.
+- **Detalhes:** todas as compras, com as colunas técnicas.
 
 ![Tela Compras com o uso do orçamento, os grupos Pedir agora, Próximas e Fora do orçamento, e a compra urgente com data limite](docs/imagens/compras.png)
 

@@ -1,6 +1,6 @@
 """Rotas (somente leitura) com os dados de exemplo carregados no estoque_teste, uma vez só."""
 import io
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 from openpyxl import load_workbook
@@ -306,46 +306,20 @@ def test_simulador_nivel_informado_e_invalido(cliente):
     assert cliente.get("/api/simulador", params={"nivel": 0.3}).json()["codigo"] == "nivel_invalido"
 
 
-# ---------------------------------------------------------------- planilha
-def test_planilha_totais_abas_e_formatos(cliente):
+# ---------------------------------------------------------------- planilha (totais em test_planilha.py)
+def test_planilha_e_um_anexo_xlsx(cliente):
     r = cliente.get("/api/compras-sugeridas/planilha")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     assert "attachment" in r.headers["content-disposition"] and r.headers["content-disposition"].endswith('.xlsx"')
     wb = load_workbook(io.BytesIO(r.content))
-    assert wb.sheetnames == ["Resumo", "Dentro do orçamento", "Fora do orçamento", "Estoque parado", "Premissas"]
-
-    c = pegar(cliente, "/api/compras-sugeridas")
-    resumo = {row[0].value: row[1].value for row in wb["Resumo"].iter_rows(min_row=2)}
-    assert resumo["Orçamento de 90 dias"] == c["totais"]["orcamento"]
-    assert resumo["Valor usado do orçamento (agora + próximas)"] == pytest.approx(c["totais"]["valor_usado"])
-    assert resumo["Saldo do orçamento"] == pytest.approx(c["totais"]["saldo"])
-
-    aprov = wb["Dentro do orçamento"]
-    cab = [x.value for x in aprov[1]]
-    assert cab[0] == "grupo" and aprov.freeze_panes == "A2" and aprov.auto_filter.ref
-    assert aprov["A1"].font.bold
-    linhas = list(aprov.iter_rows(min_row=2, values_only=True))
-    assert len(linhas) == c["totais"]["grupos"]["agora"]["sugestoes"] + c["totais"]["grupos"]["proximas"]["sugestoes"]
-    assert {l[0] for l in linhas} <= {"agora", "próximas"}
-    valor = cab.index("valor")
-    assert sum(l[valor] for l in linhas) == pytest.approx(c["totais"]["valor_usado"])
-    celula_data = aprov.cell(row=2, column=cab.index("data limite do pedido") + 1)
-    assert isinstance(celula_data.value, (date, datetime)) and celula_data.number_format == "DD/MM/YYYY"
-    assert "R$" in aprov.cell(row=2, column=valor + 1).number_format
-
-    fora = list(wb["Fora do orçamento"].iter_rows(min_row=2, values_only=True))
-    assert len(fora) == c["totais"]["grupos"]["fora_do_orcamento"]["sugestoes"]
-    parados = list(wb["Estoque parado"].iter_rows(min_row=2, values_only=True))
-    assert len(parados) >= 6
     e = pegar(cliente, "/api/estoque-parado")
-    assert [l[0] for l in parados] == ["parado"] * len(e["itens"]) + ["sem dados para avaliar"] * len(e["nao_avaliados"])
-    motivos = [l[6] for l in parados]
-    assert motivos.count("Estoque para muitos dias") == sum(
+    parados = list(wb["Estoque parado"].iter_rows(min_row=2, values_only=True))
+    assert [l[7] for l in parados] == ["Parado"] * len(e["itens"]) + ["Sem dados para avaliar"] * len(e["nao_avaliados"])
+    assert [l[2] for l in parados].count("Estoque para muitos dias") == sum(
         i["motivo"] == "cobertura_acima_do_limite" for i in e["itens"]) > 0
-    premissas = " ".join(l[0] for l in wb["Premissas"].iter_rows(min_row=2, values_only=True))
-    assert "estoque para muitos dias" in premissas and "'sem dados para avaliar'" in premissas
-    assert not {"Cobertura alta", "não avaliado"} & {c for l in parados for c in l}
+    textos = " ".join(l[0] for l in wb["Como foi calculado"].iter_rows(min_row=2, values_only=True))
+    assert "estoque para muitos dias" in textos and '"Sem dados para avaliar"' in textos
 
 
 # ---------------------------------------------------------------- erros e CORS
