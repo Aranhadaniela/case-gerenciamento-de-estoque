@@ -18,7 +18,7 @@ test('caminho principal: enviar os cinco arquivos e manter os dados ao recarrega
 }) => {
   await page.goto('/')
   await expect(page).toHaveURL('/arquivos')
-  await expect(page.getByRole('heading', { name: 'Suba os arquivos para começar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Comece por aqui' })).toBeVisible()
   for (const nome of DECIDIR) {
     await expect(page.getByRole('link', { name: nome, exact: true })).toBeDisabled()
   }
@@ -91,9 +91,9 @@ test('apagar: cancelar mantém, confirmar volta ao início', async ({ page, csvs
   await page.getByRole('button', { name: 'Apagar meus dados' }).click()
   await page.getByRole('button', { name: 'Sim, apagar tudo' }).click()
   await expect(page.getByText('Seus dados foram apagados.')).toBeVisible(LENTO)
-  await expect(page.getByRole('heading', { name: 'Suba os arquivos para começar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Comece por aqui' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Suba os arquivos para começar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Comece por aqui' })).toBeVisible()
 })
 
 test('um segundo visitante não vê os dados do primeiro', async ({
@@ -105,7 +105,7 @@ test('um segundo visitante não vê os dados do primeiro', async ({
 
   await outroVisitante.goto('/arquivos')
   await expect(
-    outroVisitante.getByRole('heading', { name: 'Suba os arquivos para começar' }),
+    outroVisitante.getByRole('heading', { name: 'Comece por aqui' }),
   ).toBeVisible()
   await expect(outroVisitante.getByText('Última carga:')).toBeHidden()
 

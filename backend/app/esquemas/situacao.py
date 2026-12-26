@@ -39,6 +39,8 @@ class Situacao(Esquema):
     data_referencia: date | None
     skus: int
     ultima_carga: UltimaCarga | None
+    demonstracao: bool  # os dados em uso são os fictícios
+    parametros_de_exemplo: bool  # dados próprios, com os parâmetros ainda da demonstração
     espaco: Espaco
     agente: AgenteNaSituacao
 

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
 from app.config import obter_configuracoes
+from app.dados import exemplo
 from app.dados.leitor import ARQUIVOS
 from app.dependencias import obter_sessao, obter_visitante
 from app.erros_api import ArquivoGrande, ArquivosInvalidos
@@ -58,6 +59,20 @@ def enviar_dados(
     resultado = envio.enviar(sessao, visitante, conteudos)
     if not resultado.ok:
         raise ArquivosInvalidos([ArquivoComErros.model_validate(_sem_arquivo(a)).model_dump() for a in resultado.arquivos])
+    return resultado.registro
+
+
+@roteador.post("/dados/exemplo", dependencies=[ENVIO_UNICO, NA_FILA], summary="Carregar a demonstração",
+               response_model=UltimaCarga,
+               responses={**ERRO_403, 409: {"model": ErroApi, "description": "dados_ja_carregados ou envio_em_andamento"},
+                          503: {"model": ErroApi, "description": "limite_de_espacos"}})
+def carregar_demonstracao(sessao: Session = Depends(obter_sessao), visitante: Visitante = Depends(obter_visitante)):
+    """Carrega os CSVs fictícios neste espaço, pelo mesmo caminho do envio. Só vale para quem não tem dados.
+    Os parâmetros de exemplo são gravados junto, se o visitante ainda não tiver parâmetros."""
+    espacos.limpar_vencidos(sessao, visitante.cfg)
+    resultado = envio.enviar(sessao, visitante, exemplo.ler_csvs(), demonstracao=exemplo.PARAMETROS)
+    if not resultado.ok:  # só com o zip estragado
+        raise RuntimeError("Os dados de demonstração não passaram na validação.")
     return resultado.registro
 
 

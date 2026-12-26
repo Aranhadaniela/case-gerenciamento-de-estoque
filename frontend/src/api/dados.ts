@@ -58,3 +58,8 @@ export async function enviarDados(selecao: Selecao): Promise<UltimaCarga> {
   }
   return chamar<UltimaCarga>('/api/dados', { method: 'POST', body: formulario })
 }
+
+/** Carrega os dados fictícios neste espaço (só para quem ainda não tem dados). */
+export function carregarDemonstracao(): Promise<UltimaCarga> {
+  return chamar<UltimaCarga>('/api/dados/exemplo', { method: 'POST' })
+}

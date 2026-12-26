@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, useTemplateRef, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AvisoErro from '@/componentes/AvisoErro.vue'
+import FaixaDoModo from '@/componentes/FaixaDoModo.vue'
 import MenuLateral from '@/componentes/MenuLateral.vue'
 import { useSituacao } from '@/composables/useSituacao'
 import { desvio } from '@/rotas'
@@ -30,6 +31,7 @@ onUnmounted(pararDeFocar)
   <div class="moldura">
     <MenuLateral />
     <main ref="conteudo" class="conteudo" tabindex="-1">
+      <FaixaDoModo />
       <!-- Primeira abertura: a rota ainda está esperando a situação. -->
       <p v-if="!rota.matched.length" role="status">Carregando...</p>
       <!-- A tela que vai ser desviada não chega a montar, para não consultar a API à toa. -->

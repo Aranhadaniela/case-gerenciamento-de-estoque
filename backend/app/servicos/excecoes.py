@@ -29,6 +29,11 @@ class LimiteDeEspacos(Exception):
                          "mais tarde.")
 
 
+class DadosJaCarregados(Exception):
+    def __init__(self):
+        super().__init__("Este espaço já tem dados. Nada foi trocado.")
+
+
 class EnvioEmAndamento(Exception):
     def __init__(self):
         super().__init__("Há um envio de dados em andamento neste espaço. Espere ele terminar.")

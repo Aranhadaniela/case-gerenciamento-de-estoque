@@ -26,6 +26,6 @@ def gravar_parametros(parametros: Parametros, sessao: Session = Depends(obter_se
         espacos.limpar_vencidos(sessao, visitante.cfg)
     # para_mudar: espera a rodada ou decisão que está conferindo os dados terminar de gravar
     escopo = visitante.materializar(sessao, para_mudar=True)
-    parametros_servico.salvar(sessao, escopo.espaco_id, parametros)
+    parametros_servico.salvar(sessao, escopo.espaco_id, parametros, escopo.conjunto_id)
     visitante.confirmar()
     return ParametrosResposta.de(parametros_servico.obter(sessao, escopo.espaco_id))
