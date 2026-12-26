@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteUpdate, RouterLink } from 'vue-router'
 import { buscarEstoqueParado } from '@/api/estoqueParado'
 import Abas from '@/componentes/Abas.vue'
+import AjudaTermo from '@/componentes/AjudaTermo.vue'
 import DialogoSair from '@/componentes/DialogoSair.vue'
 import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
 import FormDecisao from '@/componentes/FormDecisao.vue'
@@ -134,6 +135,8 @@ async function atualizarLista() {
 <template>
   <div ref="pagina">
     <h1 tabindex="-1">Estoque parado</h1>
+    <p>O que fazer com o que não está vendendo? Abra um produto e registre sua decisão.</p>
+    <p>O app só registra a sua escolha. Não muda preço, estoque nem compras.</p>
     <DialogoSair
       v-if="perguntando"
       titulo="Descartar o que não foi salvo?"
@@ -145,11 +148,13 @@ async function atualizarLista() {
     <EstadoConsulta v-if="!dados" :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />
     <template v-else>
       <p v-if="dados.totais.skus_parados === 0" class="resumo">Nada parado no momento.</p>
-      <p v-else class="resumo">
-        Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}. Ainda sem decisão:
-        {{ formatarReais(dados.capital_sem_decisao) }}. Manter custa
-        {{ formatarReais(dados.totais.custo_anual_manter) }} por ano.
-      </p>
+      <AjudaTermo v-else termo="capital">
+        <p class="resumo">
+          Capital parado: {{ formatarReais(dados.totais.capital_dos_skus_parados) }}. Ainda sem
+          decisão: {{ formatarReais(dados.capital_sem_decisao) }}. Manter custa
+          {{ formatarReais(dados.totais.custo_anual_manter) }} por ano.
+        </p>
+      </AjudaTermo>
 
       <div role="status">
         <p v-if="mensagem" class="cartao confirmacao" tabindex="-1">{{ mensagem }}</p>
@@ -210,8 +215,8 @@ async function atualizarLista() {
         <summary>
           {{
             dados.nao_avaliados.length === 1
-              ? '1 produto não avaliado'
-              : `${formatarNumero(dados.nao_avaliados.length)} produtos não avaliados`
+              ? '1 produto sem dados para avaliar'
+              : `${formatarNumero(dados.nao_avaliados.length)} produtos sem dados para avaliar`
           }}
         </summary>
         <p>Não contam como parados.</p>

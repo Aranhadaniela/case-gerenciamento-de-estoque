@@ -48,7 +48,7 @@ const depois = () =>
 test('textos do topo, recomendação com o porquê e a tabela na ordem da API', async ({ page }) => {
   await abrir(page)
   await expect(tela(page)).toContainText(
-    'Compare quanto dinheiro fica no estoque de segurança com quanto se perde quando falta produto.',
+    'Qual nível de serviço adotar? Compare os cenários e, se quiser, use um deles.',
   )
   await expect(tela(page)).toContainText(
     'Nível de serviço é a chance de não faltar produto até a próxima entrega chegar.',
@@ -69,7 +69,7 @@ test('textos do topo, recomendação com o porquê e a tabela na ordem da API', 
     'Nível de serviço',
     'Capital no estoque de segurança',
     'Custo por ano',
-    'Margem perdida por ano',
+    'Margem perdida por ano (o que se deixaria de ganhar com as vendas perdidas)',
     'Ganho estimado por ano',
     'Aplicar',
   ])

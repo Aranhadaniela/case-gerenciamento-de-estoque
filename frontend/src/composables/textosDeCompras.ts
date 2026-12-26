@@ -14,8 +14,8 @@ export const GRUPOS: {
   {
     id: 'agora',
     nome: 'Pedir agora',
-    explicacao: 'Cabem no orçamento e precisam ser pedidas já no primeiro dia.',
-    explicacaoDeUma: 'Cabe no orçamento e precisa ser pedida já no primeiro dia.',
+    explicacao: 'Cabem no orçamento e precisam ser pedidas já.',
+    explicacaoDeUma: 'Cabe no orçamento e precisa ser pedida já.',
     vazio: 'Nenhuma compra para pedir agora.',
   },
   {
@@ -51,7 +51,7 @@ export function textoDoAlerta(codigo: string, acaba: string | null): string {
         ? `Chega depois que o estoque acaba, em ${formatarData(acaba)}.`
         : 'Chega depois que o estoque acaba.'
     case 'lote_minimo_acima_da_cobertura':
-      return 'Lote mínimo muito grande para a demanda.'
+      return 'O mínimo de compra é muito para o quanto o produto vende.'
     case 'margem_negativa_ou_zero':
       return 'Margem negativa ou zero.'
     case 'pouco_historico':

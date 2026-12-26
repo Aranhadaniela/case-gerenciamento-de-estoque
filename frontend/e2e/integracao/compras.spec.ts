@@ -23,7 +23,7 @@ async function conferirComApi(page: Page): Promise<ComprasSugeridas> {
   const c = await naApi(page)
   const { totais } = c
   await expect(page.getByRole('main')).toContainText(
-    `${reais(totais.valor_usado)} de ${reais(totais.orcamento!)} do orçamento. Sobram ${reais(totais.saldo!)}.`,
+    `As compras sugeridas usam ${reais(totais.valor_usado)} do orçamento de ${reais(totais.orcamento!)}. Sobram ${reais(totais.saldo!)}.`,
   )
   let conferidas = 0
   const grupos = [

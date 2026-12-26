@@ -369,7 +369,7 @@ Todas têm o prefixo `/api` e **nenhuma exige login** (ver [Segurança](#8-segur
 | `GET /api/compras-sugeridas` | Plano de 90 dias. Filtros: `fornecedor`, `categoria`, `classe`, `grupo` (`agora`, `proximas`, `fora_do_orcamento`). O filtro vale **depois** do orçamento. Cada sugestão informa `ja_aprovada`; `pedidos_aprovados_antes_da_mudanca` conta os aprovados que já não dá para ligar às sugestões. |
 | `GET /api/compras-sugeridas/planilha` | Planilha `.xlsx` com o plano completo (sem filtros). |
 | `GET /api/rupturas` | Venda perdida por ruptura. `periodo`: `90d` (padrão) ou `historico`; mesmos filtros de fornecedor, categoria e classe. |
-| `GET /api/estoque-parado` | Itens parados e não avaliados. Filtros: `fornecedor`, `categoria`, `classe`, `motivo`, `decisao` (`para_decidir` ou `decididos`). |
+| `GET /api/estoque-parado` | Itens parados e sem dados para avaliar. Filtros: `fornecedor`, `categoria`, `classe`, `motivo`, `decisao` (`para_decidir` ou `decididos`). |
 | `PUT /api/estoque-parado/{sku}` | Grava a decisão (`pendente`, `em_analise` ou `decidido`) e uma observação. |
 | `GET /api/skus` | Lista curta de todos os SKUs (a busca fica no frontend). |
 | `GET /api/skus/{sku}` | Passo a passo do cálculo, situação do estoque, sugestões e série diária. `periodo`: `90d` (padrão) ou `historico`. |
@@ -445,7 +445,7 @@ As mensagens de erro **nunca repetem o valor do dado**, só dizem onde está o p
 **Por que valor desconhecido não vira zero:** zero é uma informação ("vendeu zero"); desconhecido é a falta dela. Um produto
 que ficou em ruptura os 90 dias não *vende zero*: não dá para saber quanto venderia. Se isso virasse zero, o app diria que não
 precisa comprar justamente o que está faltando. Por isso, demanda ou prazo desconhecidos ficam **vazios**, o SKU vai para a lista de
-"não avaliados" e nunca entra nas compras com um número inventado.
+"sem dados para avaliar" e nunca entra nas compras com um número inventado.
 
 ---
 
@@ -578,8 +578,8 @@ digitadas. Os códigos vêm dos CSVs e o modelo é instruído a tratá-los como 
   script mostram essa indicação em uma linha escrita pelo código, e as instruções pedem que ele explique a diferença.
   Das compras fora do orçamento, ele recebe só a contagem por motivo.
 - **Fatos vêm do código.** O app monta os riscos verdadeiros de cada compra (chega depois da falta; folga de até 3
-  dias; prazo que varia 30% ou mais da média; fornecedor com pedido atrasado; depende da compra anterior; lote mínimo
-  alto; pouco histórico). O agente só escolhe quais mostrar, pelo código. Também são escritos pelo app: a frase do
+  dias; prazo que varia 30% ou mais da média; fornecedor com pedido atrasado; depende da compra anterior; mínimo de compra
+  muito alto para a venda; pouco histórico). O agente só escolhe quais mostrar, pelo código. Também são escritos pelo app: a frase do
   principal risco (escolhido pelo agente), o aviso sobre compras fora do orçamento e a comparação em números entre a
   escolha do agente e a do Simulador. A tela e o script separam o que o app calculou do que a IA escreveu.
 - Justificativas, motivos e resumo que dizem quando o estoque acaba são recusados (conferência por palavras, que não

@@ -16,7 +16,7 @@ defineEmits<{ usar: [linha: Linha] }>()
           <th role="columnheader" scope="col">Nível de serviço</th>
           <th role="columnheader" scope="col" class="numero">Capital no estoque de segurança</th>
           <th role="columnheader" scope="col" class="numero">Custo por ano</th>
-          <th role="columnheader" scope="col" class="numero">Margem perdida por ano</th>
+          <th role="columnheader" scope="col" class="numero">Margem perdida por ano (o que se deixaria de ganhar com as vendas perdidas)</th>
           <th role="columnheader" scope="col" class="numero">Ganho estimado por ano</th>
           <th role="columnheader" scope="col">Aplicar</th>
         </tr>
@@ -34,7 +34,7 @@ defineEmits<{ usar: [linha: Linha] }>()
           <td role="cell" data-rotulo="Custo por ano" class="numero">
             {{ formatarReais(linha.cenario.total.custo_anual) }}
           </td>
-          <td role="cell" data-rotulo="Margem perdida por ano" class="numero">
+          <td role="cell" data-rotulo="Margem perdida por ano (o que se deixaria de ganhar com as vendas perdidas)" class="numero">
             {{ formatarReais(linha.cenario.total.margem_perdida_ano) }}
           </td>
           <td role="cell" data-rotulo="Ganho estimado por ano" class="numero">

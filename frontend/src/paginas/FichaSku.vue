@@ -2,6 +2,7 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { buscarSku, type Periodo } from '@/api/sku'
+import AjudaTermo from '@/componentes/AjudaTermo.vue'
 import ContaDoProduto from '@/componentes/ContaDoProduto.vue'
 import EstadoConsulta from '@/componentes/EstadoConsulta.vue'
 import GraficoEstoque from '@/componentes/GraficoEstoque.vue'
@@ -60,13 +61,17 @@ const naoExiste = computed(() => erro.value?.codigo === 'sku_nao_encontrado')
 
     <template v-else>
       <h1 tabindex="-1">{{ dados.cadastro.descricao }}</h1>
+      <p>Como está este produto? Confira o estoque e as compras sugeridas.</p>
       <p><RouterLink :to="voltar">Voltar para {{ origem.nome }}</RouterLink></p>
       <dl class="dados cadastro">
         <div><dt>Código</dt><dd>{{ dados.cadastro.sku }}</dd></div>
         <div><dt>Marca</dt><dd>{{ dados.cadastro.marca }}</dd></div>
         <div><dt>Categoria</dt><dd>{{ dados.cadastro.categoria }}</dd></div>
         <div><dt>Comprado de</dt><dd>Fornecedor {{ dados.cadastro.fornecedor }}</dd></div>
-        <div><dt>Classe ABC</dt><dd>{{ dados.calculo.abc.classe }}</dd></div>
+        <div>
+          <dt><AjudaTermo termo="abc"><span>Classe ABC</span></AjudaTermo></dt>
+          <dd>{{ dados.calculo.abc.classe }}</dd>
+        </div>
         <div><dt>Status</dt><dd>{{ dados.cadastro.status === 'ativo' ? 'Ativo' : 'Descontinuado' }}</dd></div>
       </dl>
 

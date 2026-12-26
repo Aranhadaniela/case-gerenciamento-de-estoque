@@ -15,7 +15,7 @@ const texto = (mapa: Record<string, string>, codigo: string) => mapa[codigo] ?? 
 const MOTIVOS: Record<string, string> = {
   descontinuado_com_estoque: 'Descontinuado com estoque',
   sem_venda_90_dias: 'Sem venda há 90 dias ou mais',
-  cobertura_acima_do_limite: 'Cobertura alta',
+  cobertura_acima_do_limite: 'Estoque para muitos dias',
 }
 export function textoDoMotivoParado(motivo: string, cobertura: number | null): string {
   const base = texto(MOTIVOS, motivo)
@@ -38,6 +38,12 @@ export const DECISOES: { id: StatusDecisao; nome: string }[] = [
   { id: 'em_analise', nome: 'Em análise' },
   { id: 'decidido', nome: 'Decidido' },
 ]
+/** O que cada opção quer dizer, e onde o produto fica. */
+export const O_QUE_E: Record<StatusDecisao, string> = {
+  pendente: 'Ainda não analisei. Fica em “Para decidir”.',
+  em_analise: 'Estou avaliando. Fica em “Para decidir”.',
+  decidido: 'Já sei o que fazer. Vai para “Decididos”.',
+}
 export const textoDaSituacao = (decisao: string) =>
   DECISOES.find((d) => d.id === decisao)?.nome ?? decisao
 

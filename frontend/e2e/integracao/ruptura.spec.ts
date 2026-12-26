@@ -50,7 +50,7 @@ test('totais e itens da API nos dois períodos; igual à Visão geral; ficha e v
   expect(inteira.totais.dias_ruptura).toBeGreaterThan(curta.totais.dias_ruptura)
   expect(curta.totais.receita_perdida).toBe(visao.ruptura.ultimos_90_dias.receita_perdida)
 
-  await page.getByRole('link', { name: 'Ruptura', exact: true }).click()
+  await page.getByRole('link', { name: 'Falta de estoque', exact: true }).click()
   await conferir(page, curta)
   await page.getByRole('button', { name: 'Todo o histórico' }).click()
   await conferir(page, inteira)
@@ -64,7 +64,7 @@ test('totais e itens da API nos dois períodos; igual à Visão geral; ficha e v
     'aria-pressed',
     'true',
   )
-  await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
+  await page.getByRole('link', { name: 'Voltar para Falta de estoque' }).click()
   await expect(page.getByRole('button', { name: 'Todo o histórico' })).toHaveAttribute(
     'aria-pressed',
     'true',

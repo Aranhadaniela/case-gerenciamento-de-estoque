@@ -13,6 +13,7 @@ import {
   ULTIMA_DATA,
   type Campo,
 } from '@/composables/formularioParametros'
+import PrimeirosPassos from '@/componentes/PrimeirosPassos.vue'
 import { useParametros } from '@/composables/useParametros'
 import { useSaidaSemSalvar } from '@/composables/useSaidaSemSalvar'
 import { useSituacao } from '@/composables/useSituacao'
@@ -44,7 +45,7 @@ const { perguntando, decidir } = useSaidaSemSalvar(mudou)
 
 onMounted(carregar)
 
-const grupos: { titulo: string; explicacao?: string; campos: Campo[] }[] = [
+const grupos: { titulo: string; explicacao?: string[]; campos: Campo[] }[] = [
   {
     titulo: 'Dinheiro',
     campos: [
@@ -56,7 +57,10 @@ const grupos: { titulo: string; explicacao?: string; campos: Campo[] }[] = [
   },
   {
     titulo: 'Nível de serviço',
-    explicacao: 'Quanto maior, menor o risco de faltar produto e maior o estoque.',
+    explicacao: [
+      'É a chance de não faltar produto até a próxima entrega. Maior significa menos falta e mais dinheiro preso em estoque.',
+      'A: os que mais faturam, que somam até 80% da receita dos últimos 180 dias (quem cruza os 80% ainda é A). B: os seguintes, até 95%. C: os demais, inclusive sem venda.',
+    ],
     campos: ['nivel_servico.A', 'nivel_servico.B', 'nivel_servico.C'],
   },
   { titulo: 'Estoque', campos: ['limite_cobertura_dias', 'periodo_revisao_dias'] },
@@ -102,7 +106,8 @@ async function aoRemover(id: number) {
 <template>
   <div ref="pagina">
     <h1>Parâmetros</h1>
-    <p>As regras que o app usa para calcular.</p>
+    <p>Com quais regras o app deve calcular? Preencha e salve.</p>
+    <PrimeirosPassos :atual="2" />
 
     <DialogoSair v-if="perguntando" @decidir="decidir" />
 
@@ -132,7 +137,7 @@ async function aoRemover(id: number) {
 
       <fieldset v-for="grupo in grupos" :key="grupo.titulo" class="cartao" :disabled="salvando">
         <legend>{{ grupo.titulo }}</legend>
-        <p v-if="grupo.explicacao" class="explicacao">{{ grupo.explicacao }}</p>
+        <p v-for="texto in grupo.explicacao" :key="texto" class="explicacao">{{ texto }}</p>
         <div class="grade">
           <CampoFormulario
             v-for="campo in grupo.campos"
@@ -151,6 +156,9 @@ async function aoRemover(id: number) {
 
       <fieldset class="cartao" :disabled="salvando">
         <legend>Campanhas</legend>
+      <p class="explicacao">
+        Promoções, contadas à parte da venda normal. Ex.: Black Friday, 23/11 a 30/11.
+      </p>
         <p v-if="!formulario.campanhas.length" class="explicacao">Nenhuma campanha.</p>
         <p v-if="erroDe(ERRO_DA_LISTA)" class="aviso erro-lista" tabindex="-1">
           <strong>Erro:</strong> {{ erroDe(ERRO_DA_LISTA) }}

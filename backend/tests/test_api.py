@@ -336,7 +336,16 @@ def test_planilha_totais_abas_e_formatos(cliente):
 
     fora = list(wb["Fora do orçamento"].iter_rows(min_row=2, values_only=True))
     assert len(fora) == c["totais"]["grupos"]["fora_do_orcamento"]["sugestoes"]
-    assert len(list(wb["Estoque parado"].iter_rows(min_row=2))) >= 6
+    parados = list(wb["Estoque parado"].iter_rows(min_row=2, values_only=True))
+    assert len(parados) >= 6
+    e = pegar(cliente, "/api/estoque-parado")
+    assert [l[0] for l in parados] == ["parado"] * len(e["itens"]) + ["sem dados para avaliar"] * len(e["nao_avaliados"])
+    motivos = [l[6] for l in parados]
+    assert motivos.count("Estoque para muitos dias") == sum(
+        i["motivo"] == "cobertura_acima_do_limite" for i in e["itens"]) > 0
+    premissas = " ".join(l[0] for l in wb["Premissas"].iter_rows(min_row=2, values_only=True))
+    assert "estoque para muitos dias" in premissas and "'sem dados para avaliar'" in premissas
+    assert not {"Cobertura alta", "não avaliado"} & {c for l in parados for c in l}
 
 
 # ---------------------------------------------------------------- erros e CORS

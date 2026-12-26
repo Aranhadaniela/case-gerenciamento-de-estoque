@@ -28,7 +28,7 @@ async function conferirComApi(page: Page): Promise<VisaoGeral> {
     `Valores exatos: ${reais(v.estoque_parado.capital_parado)} parados de ${reais(v.capital_em_estoque.total)} em estoque.`,
   )
   const legenda = page.getByRole('list', { name: 'Partes do estoque' })
-  // "Não avaliado" sem item e sem valor não aparece.
+  // "Sem dados para avaliar" sem item e sem valor não aparece.
   const some = (p: (typeof v.capital_em_estoque.partes)[number]) =>
     p.codigo === 'nao_avaliado' && p.skus === 0 && p.capital === 0
   const mostradas = v.capital_em_estoque.partes.filter((p) => !some(p))
@@ -39,13 +39,13 @@ async function conferirComApi(page: Page): Promise<VisaoGeral> {
     page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: titulo }) })
   const { agora } = v.compras
   if (agora.sugestoes) {
-    await expect(linha('Compras a fazer agora')).toContainText(reais(agora.valor))
-    await expect(linha('Compras a fazer agora')).toContainText(`${agora.sugestoes} compra`)
+    await expect(linha('1. O que comprar agora')).toContainText(reais(agora.valor))
+    await expect(linha('1. O que comprar agora')).toContainText(`${agora.sugestoes} compra`)
   }
-  const sem = linha('Estoque parado ainda sem decisão')
+  const sem = linha('2. O que fazer com o estoque parado')
   await expect(sem).toContainText(reais(v.estoque_parado.capital_para_decidir))
   await expect(sem).toContainText(`${v.estoque_parado.para_decidir} produto`)
-  await expect(linha('Receita perdida estimada nos últimos 90 dias')).toContainText(
+  await expect(page.getByText('Receita perdida por falta de estoque (ruptura)')).toContainText(
     reais(v.ruptura.ultimos_90_dias.receita_perdida),
   )
   return v

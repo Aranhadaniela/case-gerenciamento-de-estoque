@@ -31,7 +31,7 @@ export const telas = [
   decidir('/preparar-pedidos', 'Preparar pedidos', PrepararPedidos),
   decidir('/compras', 'Compras', Compras),
   decidir('/estoque-parado', 'Estoque parado', EstoqueParado),
-  decidir('/ruptura', 'Ruptura', Ruptura),
+  decidir('/ruptura', 'Falta de estoque', Ruptura),
   decidir('/simulador', 'Simulador', Simulador),
   { path: '/arquivos', component: Arquivos, meta: { titulo: 'Arquivos', grupo: 'Configurar' as const } },
   { path: '/parametros', component: Parametros, meta: { titulo: 'Parâmetros', grupo: 'Configurar' as const } },
@@ -61,7 +61,7 @@ export function origemDaFicha(consulta: RouteLocationNormalized['query']) {
   if (de === 'ruptura') {
     return {
       caminho: '/ruptura',
-      nome: 'Ruptura',
+      nome: 'Falta de estoque',
       consulta: periodo_de_origem ? { ...resto, periodo: periodo_de_origem } : resto,
     }
   }

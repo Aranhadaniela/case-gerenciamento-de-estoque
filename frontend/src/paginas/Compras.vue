@@ -27,11 +27,12 @@ async function aoBaixar() {
 <template>
   <div ref="pagina">
     <h1 tabindex="-1">Compras</h1>
+    <p>O que comprar e até quando? Comece por “Pedir agora”.</p>
     <EstadoConsulta v-if="!dados" :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />
     <template v-else>
       <p class="resumo">
-        {{ formatarReais(dados.totais.valor_usado) }} de
-        {{ formatarReais(dados.totais.orcamento ?? null) }} do orçamento. Sobram
+        As compras sugeridas usam {{ formatarReais(dados.totais.valor_usado) }} do orçamento de
+        {{ formatarReais(dados.totais.orcamento ?? null) }}. Sobram
         {{ formatarReais(dados.totais.saldo ?? null) }}.
       </p>
 

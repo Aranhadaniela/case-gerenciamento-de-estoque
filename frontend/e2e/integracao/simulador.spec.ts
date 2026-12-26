@@ -75,7 +75,7 @@ test('cenários da API; aplicar um nível muda só nivel_servico e recalcula Com
   await page.getByRole('link', { name: 'Ver as compras' }).click()
   const { totais } = comprasDepois
   await expect(page.getByRole('main')).toContainText(
-    `${reais(totais.valor_usado)} de ${reais(totais.orcamento!)} do orçamento.`,
+    `As compras sugeridas usam ${reais(totais.valor_usado)} do orçamento de ${reais(totais.orcamento!)}.`,
     { timeout: 30_000 },
   )
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatarDataHora, formatarNumero } from '@/composables/formatos'
+import ColunasDoArquivo from './ColunasDoArquivo.vue'
 import type { Situacao } from '@/tipos/api'
 
 defineProps<{ situacao: Situacao }>()
@@ -9,20 +10,17 @@ defineProps<{ situacao: Situacao }>()
   <section class="cartao">
     <template v-if="situacao.ultima_carga">
       <p>Última carga: <strong>{{ formatarDataHora(situacao.ultima_carga.carregada_em) }}</strong></p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Arquivo</th>
-            <th scope="col" class="numero">Linhas gravadas</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in situacao.ultima_carga.arquivos" :key="item.arquivo">
-            <td>{{ item.arquivo }}</td>
-            <td class="numero">{{ formatarNumero(item.linhas_gravadas) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <ul aria-label="Arquivos enviados">
+        <li v-for="item in situacao.ultima_carga.arquivos" :key="item.arquivo">
+          <span class="nome">{{ item.arquivo }}</span>
+          <span>
+            <span aria-hidden="true">✓</span> Enviado ·
+            {{ formatarNumero(item.linhas_gravadas) }}
+            {{ item.linhas_gravadas === 1 ? 'linha' : 'linhas' }}
+          </span>
+          <ColunasDoArquivo :nome="item.arquivo" />
+        </li>
+      </ul>
     </template>
     <p v-else>Não há registro da carga.</p>
 
@@ -43,27 +41,25 @@ defineProps<{ situacao: Situacao }>()
 </template>
 
 <style scoped>
-table {
-  width: 100%;
-  border-collapse: collapse;
+ul[aria-label] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-th,
-td {
-  padding: 0.4rem 0;
+ul[aria-label] li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0;
   border-bottom: 1px solid var(--cor-borda);
-  text-align: left;
+}
+
+.nome {
+  flex: 1 1 12rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
-}
-
-.numero {
-  text-align: right;
-}
-
-@media (max-width: 48rem) {
-  table {
-    font-size: 0.875rem;
-  }
 }
 
 summary {

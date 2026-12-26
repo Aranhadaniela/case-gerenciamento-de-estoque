@@ -24,11 +24,11 @@ function adicionar(arquivos: File[]) {
     const nome = arquivo.name.toLowerCase()
     const conhecido = ARQUIVOS.find((a) => a.nome === nome)
     if (!nome.endsWith('.csv')) {
-      novosAvisos.push(`${arquivo.name} não é um arquivo CSV.`)
+      novosAvisos.push(`“${arquivo.name}” não é um arquivo CSV.`)
     } else if (!conhecido) {
-      novosAvisos.push(`${arquivo.name}: nome não reconhecido.`)
+      novosAvisos.push(`“${arquivo.name}” não é um dos 5 arquivos. Use um dos nomes da lista.`)
     } else {
-      if (nova[conhecido.campo]) novosAvisos.push(`${conhecido.nome} repetido: vale o último escolhido.`)
+      if (nova[conhecido.campo]) novosAvisos.push(`${conhecido.nome} repetido: ficou o último escolhido.`)
       nova[conhecido.campo] = arquivo
       if (aReescolher.value === conhecido.campo) {
         aReescolher.value = null
@@ -44,7 +44,7 @@ function adicionar(arquivos: File[]) {
 function trocar(campo: Campo, arquivo: File) {
   const esperado = ARQUIVOS.find((a) => a.campo === campo)!.nome
   if (arquivo.name.toLowerCase() !== esperado) {
-    avisos.value = [`Para este item, escolha o arquivo ${esperado}.`]
+    avisos.value = [`Aqui vai ${esperado}. Você escolheu “${arquivo.name}”.`]
     return
   }
   remover(campo)

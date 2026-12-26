@@ -453,6 +453,8 @@ def test_demais_riscos_e_limites(contexto):
                 alertas=["lote_minimo_acima_da_cobertura", "pouco_historico"])
     assert [r["codigo"] for r in riscos_da_compra(item, 10, 2.9, True)] == [
         "fornecedor_com_atraso", "depende_da_compra_anterior", "lote_minimo_alto", "pouco_historico"]
+    textos = {r["codigo"]: r["texto"] for r in riscos_da_compra(item, 10, 2.9, True)}
+    assert textos["lote_minimo_alto"] == "O mínimo de compra é muito para o quanto o produto vende."
     assert riscos_da_compra(dict(base, data_estoque_acaba=None), 10, 2.9, False) == []
 
 

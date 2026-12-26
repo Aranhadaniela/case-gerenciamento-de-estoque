@@ -526,5 +526,5 @@ test('"R$" vem antes do campo; as outras unidades, depois', async ({ page }) => 
   await expect(campo(page, 'Orçamento de 90 dias')).toBeVisible()
   expect(await posicao('Orçamento de 90 dias')).toEqual({ antes: 'R$', depois: null })
   expect(await posicao('Custo de capital')).toEqual({ antes: null, depois: '% ao ano' })
-  await expect(campo(page, 'Orçamento de 90 dias')).toHaveAccessibleDescription('R$')
+  await expect(campo(page, 'Orçamento de 90 dias')).toHaveAccessibleDescription(/^R\$ Quanto dá para gastar/)
 })

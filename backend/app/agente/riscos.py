@@ -40,7 +40,7 @@ def riscos_da_compra(item: dict, prazo_medio, desvio_prazo, fornecedor_atrasado:
     if item["ordem"] > 1:
         achados.append(("depende_da_compra_anterior", "Depende de a compra anterior deste produto ser feita."))
     if "lote_minimo_acima_da_cobertura" in item["alertas"]:
-        achados.append(("lote_minimo_alto", "O lote mínimo cobre mais dias de venda que o limite configurado."))
+        achados.append(("lote_minimo_alto", "O mínimo de compra é muito para o quanto o produto vende."))
     if "pouco_historico" in item["alertas"]:
         achados.append(("pouco_historico", "Pouco histórico de vendas: a previsão é menos confiável."))
     return [{"codigo": c, "texto": t} for c, t in achados]

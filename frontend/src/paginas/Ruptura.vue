@@ -35,8 +35,9 @@ const atual = computed(() => (dados.value?.periodo === periodo.value ? dados.val
 
 <template>
   <div ref="pagina">
-    <h1 tabindex="-1">Ruptura</h1>
-    <p>Dias em que o estoque chegou a zero e o produto deixou de vender.</p>
+    <h1 tabindex="-1">Falta de estoque (ruptura)</h1>
+    <p>Onde faltou produto? Veja o que se deixou de vender.</p>
+    <p>Ruptura é quando o estoque zera e o produto deixa de ser vendido.</p>
     <SeletorDePeriodo :periodo="periodo" rotulo="Período" @escolher="periodo = $event" />
 
     <EstadoConsulta v-if="!atual" :erro="erro" :carregando="carregando" @tentar="tentarDeNovo" />

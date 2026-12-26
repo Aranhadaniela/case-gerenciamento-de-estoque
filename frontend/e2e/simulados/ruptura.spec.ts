@@ -31,7 +31,7 @@ test('topo com os totais da API, colunas e a ordem que veio', async ({ page }) =
   ])
   await page.goto('/ruptura')
   await expect(page.getByRole('main')).toContainText(
-    'Dias em que o estoque chegou a zero e o produto deixou de vender.',
+    'Ruptura é quando o estoque zera e o produto deixa de ser vendido.',
   )
   await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
   await expect(botao(page, TUDO)).toHaveAttribute('aria-pressed', 'false')
@@ -169,11 +169,11 @@ test('período inválido no endereço usa 90 dias', async ({ page }) => {
   expect(pedidos).toEqual(['90d'])
 })
 
-test('menu "Ruptura" a partir do histórico volta a 90 dias', async ({ page }) => {
+test('menu "Falta de estoque" a partir do histórico volta a 90 dias', async ({ page }) => {
   await simularRupturas(page)
   await page.goto('/ruptura?periodo=historico')
   await expect(perda(page)).toContainText('7.777,77')
-  await page.getByRole('link', { name: 'Ruptura', exact: true }).click()
+  await page.getByRole('link', { name: 'Falta de estoque', exact: true }).click()
   await expect(perda(page)).toContainText('5.555,55')
 })
 
@@ -234,7 +234,7 @@ test('mais de 50, e a ficha volta ao mesmo período e às mesmas linhas', async 
   await expect(linhas(page).nth(50)).toBeFocused()
 
   await page.getByRole('link', { name: 'Item 70', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Ruptura', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Falta de estoque', exact: true })).toHaveAttribute(
     'aria-current',
     'true',
   )
@@ -243,7 +243,7 @@ test('mais de 50, e a ficha volta ao mesmo período e às mesmas linhas', async 
   await botao(page, NOVENTA).click()
   await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
-  await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
+  await page.getByRole('link', { name: 'Voltar para Falta de estoque' }).click()
   await expect(page).toHaveURL('/ruptura?historico=100&periodo=historico')
   await expect(botao(page, TUDO)).toHaveAttribute('aria-pressed', 'true')
   await expect(linhas(page)).toHaveCount(100)
@@ -305,7 +305,7 @@ test('tudo pelo teclado', async ({ page }) => {
   await expect(page.getByText(/28 dias antes/)).toBeVisible()
   await irAte(page, page.getByRole('link', { name: 'Produto fictício' }))
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('link', { name: 'Voltar para Ruptura' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Voltar para Falta de estoque' })).toBeVisible()
 })
 
 test.describe('tela de 360px', () => {
@@ -343,7 +343,7 @@ test('da Ruptura em 90 dias, a ficha abre em 90; trocar não muda a volta', asyn
   await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
   await botao(page, TUDO).click()
   await expect(botao(page, TUDO)).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('link', { name: 'Voltar para Ruptura' }).click()
+  await page.getByRole('link', { name: 'Voltar para Falta de estoque' }).click()
   await expect(page).toHaveURL('/ruptura')
   await expect(botao(page, NOVENTA)).toHaveAttribute('aria-pressed', 'true')
 })
