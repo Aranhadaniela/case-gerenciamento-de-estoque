@@ -138,9 +138,22 @@ Nível de serviço é a chance de não faltar produto até a próxima entrega. O
 
 O agente prepara rascunhos de pedidos de compra. Não é um chat.
 
-![Rascunho de pedido para o Fornecedor Alfa com valor, justificativa da IA, riscos calculados pelo app, compras e botões Aprovar e Descartar](docs/imagens/preparar-pedidos.png)
+![Resultado da preparação na demonstração: texto da IA sobre o pedido ao fornecedor F01 com SKU-015 e SKU-017, e o principal risco e as compras fora do orçamento, calculados pelo app](docs/imagens/agente-resultado.png)
 
-*Ajuda a decidir se o pedido a um fornecedor é aprovado ou descartado (resposta de IA simulada: nenhuma IA real foi chamada).*
+*Resposta real da IA, com dados fictícios.*
+
+![Rascunho de pedido para o Fornecedor Alfa (F01), de R$ 18.883,50 e 330 unidades, com a justificativa da IA, os riscos calculados pelo app, os produtos SKU-015 e SKU-017 e os botões Aprovar e Descartar](docs/imagens/agente-real.png)
+
+*Resposta real da IA, com dados fictícios.*
+
+| Etapa | O que aconteceu neste exemplo |
+|---|---|
+| O app calculou | SKU-015: pedir em 01/07/2026, 180 unidades, R$ 13.482,00. Sem a compra, o estoque acabaria 2 dias depois da chegada prevista. |
+| A IA decidiu | Antecipar a compra do SKU-017 em 3 dias e juntar as duas em um só pedido ao fornecedor F01. |
+| Por quê | Para agrupar as compras do mesmo fornecedor. O app calculou que antecipar custa R$ 10,66. |
+| O comprador faz | Revisa o pedido de R$ 18.883,50 e escolhe Aprovar ou Descartar. |
+
+A resposta da IA pode variar a cada execução.
 
 **Passo a passo**
 
