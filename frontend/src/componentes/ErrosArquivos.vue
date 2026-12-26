@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { agruparErros, type GrupoDeErros } from '@/composables/agruparErros'
 import { formatarNumero } from '@/composables/formatos'
 import type { ArquivoComErros } from '@/tipos/api'
 
 defineProps<{ arquivos: ArquivoComErros[] }>()
 
 const ROTULOS = { ok: 'Sem erros', com_erro: 'Com erros', nao_conferido: 'Não conferido' }
+const EXEMPLOS = 5
+
+const linhas = (lista: GrupoDeErros['linhas']) => lista.map((l) => l ?? 'arquivo todo').join(', ')
+
+/** Com erros fora da lista, o total de um grupo não é o do arquivo: a tela diz. */
+function quantidade(grupo: GrupoDeErros, arquivo: ArquivoComErros) {
+  const n = grupo.linhas.length
+  const texto = `${formatarNumero(n)} ${n === 1 ? 'erro' : 'erros'}`
+  return arquivo.erros_omitidos ? `${texto} entre os listados` : texto
+}
 </script>
 
 <template>
@@ -24,51 +35,52 @@ const ROTULOS = { ok: 'Sem erros', com_erro: 'Com erros', nao_conferido: 'Não c
 
       <template v-else-if="item.situacao === 'com_erro'">
         <p>{{ formatarNumero(item.quantidade_erros) }} {{ item.quantidade_erros === 1 ? 'erro' : 'erros' }}</p>
-        <div class="rolagem" tabindex="0" role="region" :aria-label="`Erros de ${item.arquivo}`">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Linha</th>
-                <th scope="col">Campo</th>
-                <th scope="col">Motivo</th>
-                <th scope="col">Como corrigir</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(erro, i) in item.erros" :key="i">
-                <td>{{ erro.linha ?? 'arquivo todo' }}</td>
-                <td>{{ erro.campo ?? '—' }}</td>
-                <td>{{ erro.motivo }}</td>
-                <td>{{ erro.como_corrigir }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
         <p v-if="item.erros_omitidos">
-          Ficaram fora da lista: {{ formatarNumero(item.erros_omitidos) }}.
+          Só {{ formatarNumero(item.erros.length) }} estão listados. As quantidades abaixo contam
+          apenas esses. Ficaram fora da lista: {{ formatarNumero(item.erros_omitidos) }}.
         </p>
+        <ul class="grupos" :aria-label="`Erros de ${item.arquivo}`">
+          <li v-for="(grupo, i) in agruparErros(item.erros)" :key="i">
+            <p><strong>{{ grupo.motivo }}</strong> · {{ quantidade(grupo, item) }}</p>
+            <p>Como corrigir: {{ grupo.como_corrigir }}</p>
+            <p>
+              {{ grupo.linhas.length === 1 ? 'Linha' : 'Linhas' }}:
+              {{ linhas(grupo.linhas.slice(0, EXEMPLOS)) }}{{ grupo.linhas.length > EXEMPLOS ? '…' : '' }}
+            </p>
+            <details v-if="grupo.linhas.length > EXEMPLOS">
+              <summary>
+                {{ item.erros_omitidos ? 'Ver todas as linhas listadas' : 'Ver todas as linhas' }}
+              </summary>
+              <p>{{ linhas(grupo.linhas) }}</p>
+            </details>
+          </li>
+        </ul>
       </template>
     </div>
   </section>
 </template>
 
 <style scoped>
-.rolagem {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  min-width: 30rem;
-  border-collapse: collapse;
+.grupos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
-th,
-td {
-  padding: 0.5rem;
-  border-bottom: 1px solid var(--cor-borda);
-  text-align: left;
-  vertical-align: top;
+.grupos li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.grupos p {
+  margin: 0;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--cor-link);
 }
 </style>

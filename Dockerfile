@@ -17,6 +17,8 @@ COPY backend/requirements.txt ./
 RUN grep -v '^pytest' requirements.txt > producao.txt && pip install --no-cache-dir -r producao.txt \
     && rm requirements.txt producao.txt && useradd --system --no-create-home --uid 10001 app
 COPY backend/app ./app
+# Dados fictícios da demonstração (o único arquivo de docs/ que entra: ver .dockerignore)
+COPY docs/exemplo/dados_ficticios.zip ./exemplo/
 COPY --from=telas /frontend/dist ./telas
 USER 10001
 EXPOSE 8000

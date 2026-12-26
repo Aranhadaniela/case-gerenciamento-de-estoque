@@ -23,6 +23,8 @@ export const vazia: Situacao = {
   data_referencia: null,
   skus: 0,
   ultima_carga: null,
+  demonstracao: false,
+  parametros_de_exemplo: false,
   espaco: { expira_em: null, expirado: false },
   agente: { configurado: false, liberado: false },
 }

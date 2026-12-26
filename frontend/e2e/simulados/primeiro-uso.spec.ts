@@ -62,6 +62,22 @@ test('"Ver colunas" começa recolhido', async ({ page }) => {
   await expect(colunas).toBeVisible()
 })
 
+test('"Ver colunas" mostra os formatos aceitos, e há os arquivos de exemplo', async ({ page }) => {
+  await simularSituacao(page, vazia)
+  await page.goto('/arquivos')
+  const formatos = (nome: string) => page.getByRole('list', { name: `Formatos de ${nome}` })
+  for (const resumo of await page.getByText('Ver colunas').all()) await resumo.click()
+  await expect(formatos('skus.csv')).toContainText('"ativo" ou "descontinuado"')
+  await expect(formatos('skus.csv')).toContainText('ponto nos decimais')
+  await expect(formatos('compras.csv')).toContainText('AAAA-MM-DD')
+  await expect(formatos('compras.csv')).toContainText('"un" ou "cx 12 un"')
+  await expect(formatos('fornecedores.csv')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Baixar arquivos de exemplo' })).toHaveAttribute(
+    'href',
+    '/api/dados/exemplo',
+  )
+})
+
 test('passos: aparecem até haver dados e parâmetros', async ({ page }) => {
   await simularSituacao(page, vazia)
   await page.goto('/arquivos')

@@ -18,3 +18,5 @@ frontend/test-results
 **/*.zip
 docker-compose.yml
 docs
+# Exceção: os dados fictícios da demonstração
+!docs/exemplo/dados_ficticios.zip

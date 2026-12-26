@@ -115,6 +115,57 @@ test('422: arquivo não conferido não aparece como certo, e erros omitidos são
   await expect(page.getByRole('heading', { name: 'fornecedores.csv: Sem erros' })).toBeVisible()
   await expect(page.getByText('140 erros')).toBeVisible()
   await expect(page.getByText('Ficaram fora da lista: 40.')).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'arquivo todo' })).toBeVisible()
+  await expect(page.getByText('Linha: arquivo todo')).toBeVisible()
+  await expect(page.getByText('1 erro entre os listados')).toBeVisible()
   await mantidos(page)
+})
+
+const repetido = (linha: number) => ({
+  linha,
+  campo: 'data',
+  motivo: 'data inválida em data (esperado AAAA-MM-DD)',
+  como_corrigir: 'Escreva a data como AAAA-MM-DD.',
+})
+
+test('34 erros iguais viram um grupo, com 5 linhas de exemplo e todas ao abrir', async ({ page }) => {
+  const erros = Array.from({ length: 34 }, (_, i) => repetido(i + 2))
+  await simularEnvio(
+    page,
+    422,
+    erroApi('arquivos_invalidos', [
+      { arquivo: 'vendas_diarias.csv', situacao: 'com_erro', quantidade_erros: 34, erros_omitidos: 0, erros },
+    ] satisfies ArquivoComErros[]),
+  )
+  await enviar(page).click()
+
+  const grupos = page.getByRole('list', { name: 'Erros de vendas_diarias.csv' }).getByRole('listitem')
+  await expect(grupos).toHaveCount(1)
+  await expect(grupos).toContainText('· 34 erros')
+  await expect(grupos).not.toContainText('entre os listados')
+  await expect(grupos).toContainText('Como corrigir: Escreva a data como AAAA-MM-DD.')
+  await expect(grupos.getByText('Linhas: 2, 3, 4, 5, 6…')).toBeVisible()
+  const todas = grupos.getByText(erros.map((e) => e.linha).join(', '), { exact: true })
+  await expect(todas).toBeHidden()
+  await grupos.getByText('Ver todas as linhas').click()
+  await expect(todas).toBeVisible()
+})
+
+test('com erros omitidos, a quantidade do grupo é só a dos listados', async ({ page }) => {
+  await simularEnvio(
+    page,
+    422,
+    erroApi('arquivos_invalidos', [
+      {
+        arquivo: 'vendas_diarias.csv',
+        situacao: 'com_erro',
+        quantidade_erros: 340,
+        erros_omitidos: 240,
+        erros: Array.from({ length: 100 }, (_, i) => repetido(i + 2)),
+      },
+    ] satisfies ArquivoComErros[]),
+  )
+  await enviar(page).click()
+  await expect(page.getByText('· 100 erros entre os listados')).toBeVisible()
+  await expect(page.getByText('Só 100 estão listados.')).toBeVisible()
+  await expect(page.getByText('Ver todas as linhas listadas')).toBeVisible()
 })

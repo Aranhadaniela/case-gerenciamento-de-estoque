@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import obter_configuracoes
+from app.dados import exemplo
 from app.dados.leitor import ARQUIVOS
 from app.dependencias import obter_sessao, obter_visitante
 from app.erros_api import ArquivoGrande, ArquivosInvalidos
@@ -59,6 +61,27 @@ def enviar_dados(
     if not resultado.ok:
         raise ArquivosInvalidos([ArquivoComErros.model_validate(_sem_arquivo(a)).model_dump() for a in resultado.arquivos])
     return resultado.registro
+
+
+@roteador.post("/dados/exemplo", dependencies=[ENVIO_UNICO, NA_FILA], summary="Carregar a demonstração",
+               response_model=UltimaCarga,
+               responses={**ERRO_403, 409: {"model": ErroApi, "description": "dados_ja_carregados ou envio_em_andamento"},
+                          503: {"model": ErroApi, "description": "limite_de_espacos"}})
+def carregar_demonstracao(sessao: Session = Depends(obter_sessao), visitante: Visitante = Depends(obter_visitante)):
+    """Carrega os CSVs fictícios neste espaço, pelo mesmo caminho do envio. Só vale para quem não tem dados.
+    Os parâmetros de exemplo são gravados junto, se o visitante ainda não tiver parâmetros."""
+    espacos.limpar_vencidos(sessao, visitante.cfg)
+    resultado = envio.enviar(sessao, visitante, exemplo.ler_csvs(), demonstracao=exemplo.PARAMETROS)
+    if not resultado.ok:  # só com o zip estragado
+        raise RuntimeError("Os dados de demonstração não passaram na validação.")
+    return resultado.registro
+
+
+@roteador.get("/dados/exemplo", summary="Baixar os arquivos de exemplo", response_class=FileResponse,
+              responses={200: {"content": {"application/zip": {}}}})
+def baixar_exemplo():
+    """O mesmo zip da demonstração: os 5 CSVs fictícios, que servem de modelo, e o LEIA-ME."""
+    return FileResponse(exemplo.caminho_do_zip(), media_type="application/zip", filename=exemplo.NOME_DO_ZIP)
 
 
 def _sem_arquivo(a: dict) -> dict:

@@ -45,6 +45,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dados/exemplo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar os arquivos de exemplo
+         * @description O mesmo zip da demonstração: os 5 CSVs fictícios, que servem de modelo, e o LEIA-ME.
+         */
+        get: operations["baixar_exemplo_api_dados_exemplo_get"];
+        put?: never;
+        /**
+         * Carregar a demonstração
+         * @description Carrega os CSVs fictícios neste espaço, pelo mesmo caminho do envio. Só vale para quem não tem dados.
+         *     Os parâmetros de exemplo são gravados junto, se o visitante ainda não tiver parâmetros.
+         */
+        post: operations["carregar_demonstracao_api_dados_exemplo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parametros": {
         parameters: {
             query?: never;
@@ -1629,6 +1654,10 @@ export interface components {
             /** Skus */
             skus: number;
             ultima_carga: components["schemas"]["UltimaCarga"] | null;
+            /** Demonstracao */
+            demonstracao: boolean;
+            /** Parametros De Exemplo */
+            parametros_de_exemplo: boolean;
             espaco: components["schemas"]["Espaco"];
             agente: components["schemas"]["AgenteNaSituacao"];
         };
@@ -2036,6 +2065,73 @@ export interface operations {
             };
             /** @description arquivos_invalidos: detalhes = lista dos 5 arquivos (ArquivoComErros); o banco não é alterado. Ou entrada_invalida, se o formulário vier malformado */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErroApi"];
+                };
+            };
+            /** @description limite_de_espacos */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErroApi"];
+                };
+            };
+        };
+    };
+    baixar_exemplo_api_dados_exemplo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+        };
+    };
+    carregar_demonstracao_api_dados_exemplo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaCarga"];
+                };
+            };
+            /** @description origem_nao_permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErroApi"];
+                };
+            };
+            /** @description dados_ja_carregados ou envio_em_andamento */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

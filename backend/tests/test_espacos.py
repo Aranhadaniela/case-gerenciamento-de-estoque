@@ -91,6 +91,8 @@ ROTAS = {("GET", caminho): lambda _: {} for caminho in GETS} | {
     ("POST", "/api/dados"): lambda _: {"files": arquivos_marcados(arquivos_recortados)},
     ("POST", "/api/agente/rodadas"): lambda _: {"json": CONFIRMA},
     ("PUT", "/api/agente/rascunhos/{rascunho_id}"): lambda _: {"json": {"status": "descartado"}},
+    ("GET", "/api/dados/exemplo"): lambda _: {},
+    ("POST", "/api/dados/exemplo"): lambda _: {},
     ("DELETE", "/api/espaco"): lambda _: {},
 }
 
@@ -162,7 +164,9 @@ def test_um_visitante_nao_ve_nem_muda_o_do_outro(cenario, motor_teste, metodo, c
     com_dados.cookies.set("espaco", codigos["com_dados"])
 
     # 1) o que o dono faz pela rota testada não aparece para ninguém
-    ok(pedir(dono, metodo, caminho, IDS), 204 if metodo == "DELETE" else 200)
+    # a demonstração é recusada para quem já tem dados
+    esperado = 409 if (metodo, caminho) == ("POST", "/api/dados/exemplo") else 204 if metodo == "DELETE" else 200
+    ok(pedir(dono, metodo, caminho, IDS), esperado)
     assert (retrato(com_dados, IDS), retrato(sem_cookie, IDS)) == antes
 
     # 2) e o que os outros fazem nessa rota não muda nada do dono

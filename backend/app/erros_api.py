@@ -8,7 +8,7 @@ from starlette.exceptions import HTTPException as ErroHttp
 
 from app.agente.erros import ErroDoAgente
 from app.calculo.simulador import NivelDeServicoInvalido
-from app.servicos.excecoes import (DadosNaoCarregados, EnvioEmAndamento, EspacoApagado, LimiteDeEspacos,
+from app.servicos.excecoes import (DadosJaCarregados, DadosNaoCarregados, EnvioEmAndamento, EspacoApagado, LimiteDeEspacos,
                                    ParametrosAusentes, ParametrosForaDosLimites, SkuNaoEncontrado)
 
 log = logging.getLogger("estoque.api")
@@ -40,6 +40,10 @@ def registrar_tratadores(app: FastAPI) -> None:
     @app.exception_handler(DadosNaoCarregados)
     async def _sem_dados(_: Request, e: DadosNaoCarregados):
         return resposta(409, "dados_nao_carregados", str(e))
+
+    @app.exception_handler(DadosJaCarregados)
+    async def _com_dados(_: Request, e: DadosJaCarregados):
+        return resposta(409, "dados_ja_carregados", str(e))
 
     @app.exception_handler(ParametrosAusentes)
     async def _sem_parametros(_: Request, e: ParametrosAusentes):

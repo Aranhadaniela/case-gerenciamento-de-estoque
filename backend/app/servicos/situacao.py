@@ -16,6 +16,8 @@ def obter(sessao: Session, visitante: Visitante, ia_configurada: bool) -> dict:
         "skus": skus,
         "ultima_carga": None if carga is None else {
             "carregada_em": carga.carregada_em, "arquivos": carga.arquivos, "ajustes": carga.ajustes},
+        "demonstracao": carga_repo.tem_marca(carga, carga_repo.DEMONSTRACAO),
+        "parametros_de_exemplo": carga_repo.tem_marca(carga, carga_repo.PARAMETROS_DE_EXEMPLO),
         "espaco": {"expira_em": visitante.expira_em, "expirado": visitante.expirado},
         "agente": {"configurado": ia_configurada, "liberado": visitante.cfg.ia_permitir_dados_proprios},
     }

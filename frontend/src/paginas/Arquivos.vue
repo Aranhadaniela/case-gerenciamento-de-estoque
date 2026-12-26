@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApagarDados from '@/componentes/ApagarDados.vue'
 import AvisoErro from '@/componentes/AvisoErro.vue'
 import ErrosArquivos from '@/componentes/ErrosArquivos.vue'
+import InicioDoApp from '@/componentes/InicioDoApp.vue'
 import PrimeirosPassos from '@/componentes/PrimeirosPassos.vue'
 import ResumoCarga from '@/componentes/ResumoCarga.vue'
 import SelecaoArquivos from '@/componentes/SelecaoArquivos.vue'
-import { ARQUIVOS } from '@/api/dados'
+import { ARQUIVOS, ENDERECO_DOS_EXEMPLOS } from '@/api/dados'
+import { useDemonstracao } from '@/composables/useDemonstracao'
 import { mensagemDoEnvio, useEnvio } from '@/composables/useEnvio'
 import { useSituacao } from '@/composables/useSituacao'
 
@@ -27,12 +29,27 @@ const {
   limpar,
   enviar,
 } = useEnvio()
+const { explorando, erro: erroDemonstracao, explorar } = useDemonstracao()
+const rota = useRoute()
+const roteador = useRouter()
+
+// Vindo de "Importar meus dados" na faixa da demonstração: abre direto a escolha dos arquivos.
+watch(
+  () => rota.query.importar,
+  (importar) => {
+    if (!importar || rota.path !== '/arquivos') return
+    substituindo.value = true
+    void roteador.replace('/arquivos')
+  },
+  { immediate: true },
+)
 
 const escolhendo = computed(() => !situacao.value?.tem_dados || substituindo.value)
 const titulo = computed(() => {
   if (!situacao.value) return 'Arquivos'
-  if (!situacao.value.tem_dados) return 'Suba os arquivos para começar'
-  return substituindo.value ? 'Substituir arquivos' : 'Arquivos'
+  if (!situacao.value.tem_dados) return 'Comece por aqui'
+  if (!substituindo.value) return 'Arquivos'
+  return situacao.value.demonstracao ? 'Importar meus dados' : 'Substituir arquivos'
 })
 const escolhidos = computed(() => ARQUIVOS.filter(({ campo }) => selecao.value[campo]).length)
 const faltam = computed(() => {
@@ -57,6 +74,21 @@ async function aoEnviar() {
   if (await enviar()) await concluir('Arquivos aceitos. Os dados foram gravados.')
 }
 
+async function aoExplorar() {
+  anuncio.value = ''
+  if (!(await explorar())) return
+  limpar()
+  // Quem saiu da tela enquanto carregava não é puxado de volta.
+  if (rota.path === '/arquivos') await roteador.push('/')
+}
+
+const importar = useTemplateRef('importar')
+
+function irParaImportar() {
+  importar.value?.focus()
+  importar.value?.scrollIntoView()
+}
+
 async function aoApagar() {
   limpar()
   // Atualizar aqui: isso tira o componente ApagarDados da tela, e depois disso ele não avisa mais.
@@ -72,6 +104,18 @@ function substituir() {
 
 <template>
   <h1 ref="cabecalho" tabindex="-1">{{ titulo }}</h1>
+  <template v-if="situacao && !situacao.tem_dados">
+    <InicioDoApp
+      :explorando="explorando"
+      :ocupado="explorando || enviando"
+      @explorar="aoExplorar"
+      @importar="irParaImportar"
+    />
+    <p v-if="erroDemonstracao" class="aviso" role="alert">
+      <strong>Erro:</strong> {{ mensagemDoEnvio(erroDemonstracao) }}
+    </p>
+    <h2 ref="importar" tabindex="-1">Importar meus dados</h2>
+  </template>
   <p v-if="situacao">
     {{
       escolhendo
@@ -106,6 +150,14 @@ function substituir() {
     <p v-if="situacao.tem_dados" class="aviso">
       Os dados atuais só serão trocados se os cinco arquivos forem aceitos. Os parâmetros e as
       decisões continuam.
+      <template v-if="situacao.demonstracao">
+        Os parâmetros são os de exemplo: confira depois de enviar.
+      </template>
+    </p>
+
+    <p>
+      <a :href="ENDERECO_DOS_EXEMPLOS" download>Baixar arquivos de exemplo</a>: um zip com dados
+      fictícios, que serve de modelo.
     </p>
 
     <ErrosArquivos v-if="relatorio" :arquivos="relatorio" />
@@ -130,7 +182,7 @@ function substituir() {
     <div class="botoes">
       <button
         type="button"
-        :disabled="!completo || enviando"
+        :disabled="!completo || enviando || explorando"
         :aria-describedby="completo ? undefined : 'faltam-arquivos'"
         @click="aoEnviar"
       >
